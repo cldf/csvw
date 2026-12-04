@@ -592,14 +592,14 @@ class decimal(anyAtomicType):  # pylint: disable=invalid-name
         fmt = '{}' if groupChar is None else '{:,}'
         v = fmt.format(v)
         if 'e' in v.lower():  # detect scientific notation
-            return format(_decimal.Decimal(v), 'f')
+            v = format(_decimal.Decimal(v), 'f' if groupChar is None else ',f')
 
         if groupChar or decimalChar:
             def repl(m):
                 if m.group('c') == ',':
                     return groupChar
                 if m.group('c') == '.':
-                    return decimalChar
+                    return decimalChar or '.'
                 raise ValueError(m.group('c'))  # pragma: no cover
             v = re.sub(r"(?P<c>[,.])", repl, v)
         return v
