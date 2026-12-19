@@ -122,6 +122,10 @@ def test_decimal_exponential_csv_roundtrip(tmp_path):
 @pytest.mark.parametrize(
     'fmt,value,expected',
     [
+        ({'pattern': '#,##0.00', 'groupChar': '.', 'decimalChar': ','},
+         decimal.Decimal('1234.56'), '1.234,56'),
+        ({'pattern': '#,##0.00', 'groupChar': ' ', 'decimalChar': ','},
+         decimal.Decimal('-1234.56'), '-1 234,56'),
         ({'groupChar': ' '}, decimal.Decimal('1234.5'), '1 234.5'),
         ({'groupChar': ' '}, decimal.Decimal('1E+4'), '10 000'),
         ({'decimalChar': ','}, decimal.Decimal('1.5E-7'), '0,00000015'),

@@ -551,9 +551,11 @@ class decimal(anyAtomicType):  # pylint: disable=invalid-name
             groupChar = ','
         if decimalChar is None and pattern and '.' in pattern:
             decimalChar = '.'
-        if pattern and not NumberPattern(pattern).is_valid(
-                v.replace(groupChar or ',', ',').replace(decimalChar or '.', '.')):
-            raise ValueError(f'Invalid value "{v}" for decimal with pattern "{pattern}"')
+        if pattern:
+            # Translate both at once: a decimal comma must not replace a new group comma.
+            separators = str.maketrans({groupChar or ',': ',', decimalChar or '.': '.'})
+            if not NumberPattern(pattern).is_valid(v.translate(separators)):
+                raise ValueError(f'Invalid value "{v}" for decimal with pattern "{pattern}"')
 
         factor = 1
         if isinstance(v, str):
@@ -583,11 +585,7 @@ class decimal(anyAtomicType):  # pylint: disable=invalid-name
 
         if pattern:
             v = babel.numbers.format_decimal(v, pattern, 'en')
-            if decimalChar:
-                v = v.replace('.', decimalChar)
-            if groupChar:
-                v = v.replace(',', groupChar)
-            return v
+            return v.translate(str.maketrans({',': groupChar or ',', '.': decimalChar or '.'}))
 
         fmt = '{}' if groupChar is None else '{:,}'
         v = fmt.format(v)
