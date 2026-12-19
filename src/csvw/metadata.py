@@ -843,6 +843,10 @@ class TableLike(Description):
                 # resolved against the location of the metadata document to provide the
                 # **base URL** for other URLs in the metadata document.
                 return Link(ctxbase).resolve(at_props['base'])
+            # locate_metadata stores the local CSV path as a string. Resolve it as a path
+            # so urljoin cannot discard Windows directories or interpret '#' as a fragment.
+            if self._fname and at_props['base'] == str(self._fname):
+                return self._fname
             return at_props['base']
         if self._parent and self._parent._fname:  # pylint: disable=protected-access
             return self._parent._fname.parent  # pylint: disable=protected-access

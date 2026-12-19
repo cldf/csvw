@@ -903,6 +903,17 @@ def test_fk_non_matching_datatypes(tables, breakage, match_error):
         tg.validate_schema()
 
 
+def test_CSVW_local_path_without_metadata(tmp_path):
+    folder = tmp_path / 'data#1'
+    folder.mkdir()
+    path = folder / 'table.csv'
+    path.write_text('a,b\n1,2\n', encoding='utf8')
+
+    table = csvw.CSVW(str(path)).to_json()['tables'][0]
+    assert table['url'] == str(path)
+    assert table['row'][0]['url'] == f'{path}#row=2'
+
+
 def test_CSVW():
     res = csvw.CSVW(FIXTURES / 'csv.txt')
     assert res.to_json()
