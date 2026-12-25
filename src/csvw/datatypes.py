@@ -487,6 +487,38 @@ class yearMonthDuration(duration):  # pylint: disable=invalid-name
     name = 'yearMonthDuration'
 
 
+def _validate_number_pattern(name, v, pattern, decimalChar, groupChar):
+    # Translate both at once: a decimal comma must not replace a new group comma.
+    separators = str.maketrans({groupChar or ',': ',', decimalChar or '.': '.'})
+    if not NumberPattern(pattern).is_valid(v.translate(separators)):
+        raise ValueError(f'Invalid value "{v}" for {name} with pattern "{pattern}"')
+
+
+def _strip_number_format(v: str, pattern, decimalChar, groupChar) -> tuple:
+    """
+    Remove group separators and percent or per-mille signs, and turn the decimal separator into ".".
+
+    :return: The plain number as `str` and the factor to multiply it with.
+    """
+    if groupChar is None and pattern and ',' in pattern:
+        groupChar = ','
+    if groupChar:
+        v = v.replace(groupChar, '')
+    if decimalChar and decimalChar != '.':
+        v = v.replace(decimalChar, '.')
+    for c, factor in [('%', _decimal.Decimal('0.01')), ('‰', _decimal.Decimal('0.001'))]:
+        if c in v:
+            return v.replace(c, ''), factor
+    return v, 1
+
+
+def _format_number_pattern(v, pattern, decimalChar, groupChar) -> str:
+    # Babel rounds with the current context, the default precision is too low for large floats.
+    with _decimal.localcontext(_decimal.Context(prec=400)):
+        v = babel.numbers.format_decimal(v, pattern, 'en')
+    return v.translate(str.maketrans({',': groupChar or ',', '.': decimalChar or '.'}))
+
+
 @register
 class decimal(anyAtomicType):  # pylint: disable=invalid-name
     """
@@ -547,31 +579,15 @@ class decimal(anyAtomicType):  # pylint: disable=invalid-name
         )):
             raise ValueError('Invalid value for decimal')
 
-        if groupChar is None and pattern and ',' in pattern:
-            groupChar = ','
-        if decimalChar is None and pattern and '.' in pattern:
-            decimalChar = '.'
         if pattern:
-            # Translate both at once: a decimal comma must not replace a new group comma.
-            separators = str.maketrans({groupChar or ',': ',', decimalChar or '.': '.'})
-            if not NumberPattern(pattern).is_valid(v.translate(separators)):
-                raise ValueError(f'Invalid value "{v}" for decimal with pattern "{pattern}"')
+            _validate_number_pattern('decimal', v, pattern, decimalChar, groupChar)
 
         factor = 1
         if isinstance(v, str):
             if v in decimal._special:
                 warnings.warn('Invalid special value for decimal')
                 return _decimal.Decimal(decimal._special[v])
-            if groupChar:
-                v = v.replace(groupChar, '')
-            if decimalChar and decimalChar != '.':
-                v = v.replace(decimalChar, '.')
-            for c, factor in [('%', _decimal.Decimal('0.01')), ('‰', _decimal.Decimal('0.001'))]:
-                if c in v:
-                    v = v.replace(c, '')
-                    break
-            else:
-                factor = 1
+            v, factor = _strip_number_format(v, pattern, decimalChar, groupChar)
         try:
             return _decimal.Decimal(v) * factor
         except (TypeError, _decimal.InvalidOperation):
@@ -584,8 +600,7 @@ class decimal(anyAtomicType):  # pylint: disable=invalid-name
             return decimal._reverse_special[f'{v}']
 
         if pattern:
-            v = babel.numbers.format_decimal(v, pattern, 'en')
-            return v.translate(str.maketrans({',': groupChar or ',', '.': decimalChar or '.'}))
+            return _format_number_pattern(v, pattern, decimalChar, groupChar)
 
         fmt = '{}' if groupChar is None else '{:,}'
         v = fmt.format(v)
@@ -832,18 +847,30 @@ class _float(anyAtomicType):  # pylint: disable=invalid-name
         return {}
 
     @staticmethod
-    def to_python(v, pattern=None, **_):  # pylint: disable=R1710
-        if pattern and not NumberPattern(pattern).is_valid(v):
-            raise ValueError(f'Invalid value "{v}" for number with pattern "{pattern}"')
+    def to_python(  # pylint: disable=R1710,W0221
+            v, pattern=None, decimalChar=None, groupChar=None, **_):
+        if pattern:
+            _validate_number_pattern('number', v, pattern, decimalChar, groupChar)
 
         try:
+            if isinstance(v, str):
+                v, factor = _strip_number_format(v, pattern, decimalChar, groupChar)
+                if factor != 1:
+                    v = _decimal.Decimal(v) * factor
             return float(v)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, _decimal.InvalidOperation):
             _float.value_error(v)
 
     @staticmethod
-    def to_string(v, **_):  # pylint: disable=C0116
-        return f'{v}'
+    def to_string(  # pylint: disable=C0116,W0221
+            v, pattern=None, decimalChar=None, groupChar=None, **_):
+        if not (pattern or decimalChar or groupChar) or not math.isfinite(float(v)):
+            return f'{v}'
+        if isinstance(v, str):
+            v = float(v)
+        if pattern:
+            return _format_number_pattern(v, pattern, decimalChar, groupChar)
+        return f'{v:,}'.translate(str.maketrans({',': groupChar or '', '.': decimalChar or '.'}))
 
 
 @register
