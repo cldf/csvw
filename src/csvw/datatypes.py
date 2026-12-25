@@ -385,8 +385,15 @@ class date(dateTime):  # pylint: disable=invalid-name
     @staticmethod
     def to_python(v,  # pylint: disable=C0116
                   regex=None, tz_marker=None, pattern=None, fmt=None, **_):
+        v = v.strip()
+        if tz_marker:
+            # Offsets may be written as +hh or +hhmm, too, but with_tz only knows +hh:mm.
+            match = regex.match(v)
+            offset = match and re.fullmatch(r' ?([+-][0-9]{2})([0-9]{2})?', v[match.end():])
+            if offset:
+                v = f'{v[:match.end()]}{offset.group(1)}:{offset.group(2) or "00"}'
         return with_tz(
-            v.strip(), dateTime.to_python, [], {'regex': regex, 'fmt': fmt, 'pattern': pattern})
+            v, dateTime.to_python, [], {'regex': regex, 'fmt': fmt, 'pattern': pattern})
 
     @staticmethod
     def to_string(v,   # pylint: disable=C0116,W0221
@@ -396,6 +403,9 @@ class date(dateTime):  # pylint: disable=invalid-name
                   fmt=None,
                   **_):
         if pattern:
+            if getattr(v, 'tzinfo', None):  # format_date would drop the timezone.
+                return babel.dates.format_datetime(
+                    v, tzinfo=v.tzinfo, format=pattern, locale='en')
             return format_date(v, format=pattern, locale='en')
         return dateTime.to_string(v, regex=regex, fmt=fmt, tz_marker=tz_marker, pattern=pattern)
 
