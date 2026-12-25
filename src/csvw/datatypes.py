@@ -353,7 +353,8 @@ class dateTime(anyAtomicType):  # pylint: disable=invalid-name
     @staticmethod
     def to_string(v, pattern=None, **_):  # pylint: disable=C0116
         if pattern:
-            return babel.dates.format_datetime(v, tzinfo=v.tzinfo, format=pattern)
+            return babel.dates.format_datetime(
+                v, tzinfo=v.tzinfo, format=pattern, locale='en')
         return v.isoformat()
 
 
@@ -436,7 +437,7 @@ class _time(dateTime):  # pylint: disable=invalid-name
 
     @staticmethod
     def to_string(v, pattern=None, **_):  # pylint: disable=C0116
-        return babel.dates.format_time(v, tzinfo=v.tzinfo, format=pattern)
+        return babel.dates.format_time(v, tzinfo=v.tzinfo, format=pattern, locale='en')
 
 
 @register
