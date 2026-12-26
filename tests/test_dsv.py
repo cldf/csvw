@@ -199,12 +199,13 @@ def test_UnicodeDictReader_duplicate_columns():
             assert list(r)[0]['a'] == '2'  # last value wins
 
 
-def test_UnicodeReaderWithLineNumber(tmp_path):
+@pytest.mark.parametrize('newline', [b'\n', b'\r\n', b'\r'])
+def test_UnicodeReaderWithLineNumber(tmp_path, newline):
     p = tmp_path / 'test.csv'
-    p.write_text('col1,col2\n"a\n\nb",c')
+    p.write_bytes(newline.join([b'col1,col2', b'"a', b'', b'b",c', b'd,e']))
     with UnicodeReaderWithLineNumber(p) as reader:
         linenos = [item[0] for item in reader]
-        assert linenos == [1, 4]
+        assert linenos == [1, 4, 5]
 
 
 def test_UnicodeReader_R_encodings(tmp_path):

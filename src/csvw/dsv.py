@@ -225,7 +225,9 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
         row = [
             s if isinstance(s, str) else s.decode(self._reader_encoding)
             for s in next(self.reader)]
-        self.lineno += sum(list(s).count('\n') for s in row)
+        # With newline='', quoted fields retain CR, LF and CRLF verbatim.
+        self.lineno += sum(
+            s.count('\n') + s.count('\r') - s.count('\r\n') for s in row)
         return row
 
     def __next__(self):
@@ -257,7 +259,7 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
 class UnicodeReaderWithLineNumber(UnicodeReader):  # pylint: disable=too-few-public-methods
     """
     A `UnicodeReader` yielding (lineno, row) pairs, where "lineno" is the 1-based number of the
-    the **text line** where the (possibly multi-line) row data starts in the DSV file.
+    **text line** where the (possibly multi-line) row data ends in the DSV file.
     """
     def __next__(self):
         """
