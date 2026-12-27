@@ -141,6 +141,36 @@ def test_decimal_format_with_group_and_decimal_char(fmt, value, expected):
     assert datatype.read(formatted) == decimal.Decimal(str(value))
 
 
+@pytest.mark.parametrize('base', ['double', 'float', 'number'])
+@pytest.mark.parametrize(
+    'fmt,value,expected',
+    [
+        ({'decimalChar': ','}, 1234.5, '1234,5'),
+        ({'decimalChar': ','}, -1.5e-7, '-1,5e-07'),
+        ({'groupChar': ' '}, 1234567.5, '1 234 567.5'),
+        ({'groupChar': '.', 'decimalChar': ','}, -1234.5, '-1.234,5'),
+        ('#,##0.00', 1234.5, '1,234.50'),
+        ({'pattern': '#,##0.00', 'groupChar': '.', 'decimalChar': ','}, 1234.5, '1.234,50'),
+        ({'pattern': '0.0##E0', 'decimalChar': ','}, 1234.0, '1,234E3'),
+        ('0.0%', 0.175, '17.5%'),
+        ({'pattern': '#,##0.0', 'groupChar': ' '}, 1e27, '1' + 9 * ' 000' + '.0'),
+        ({'decimalChar': ','}, float('-inf'), '-inf'),
+    ]
+)
+def test_float_format(base, fmt, value, expected):
+    datatype = Datatype.fromvalue({'base': base, 'format': fmt})
+    formatted = datatype.formatted(value)
+    assert formatted == expected
+    assert datatype.read(formatted) == value
+
+
+def test_float_format_invalid():
+    datatype = Datatype.fromvalue({'base': 'double', 'format': {'decimalChar': ','}})
+    for value in ['1,2,3', 'x%', '']:
+        with pytest.raises(ValueError):
+            datatype.read(value)
+
+
 @pytest.mark.parametrize(
     'spec',
     [
