@@ -231,6 +231,18 @@ def test_number():
     assert t.formatted(decimal.Decimal('-3.1415')) == '3,14-'
 
 
+def test_datetime_format_without_default_locale(monkeypatch):
+    # babel has no default locale if none of the LC_* or LANG variables is set.
+    import babel.dates
+    monkeypatch.setattr(babel.dates, 'LC_TIME', None)
+
+    t = Datatype.fromvalue({'base': 'datetime', 'format': 'd.M.yyyy HH:mm'})
+    assert t.formatted(t.parse('22.3.2015 22:05')) == '22.3.2015 22:05'
+
+    t = Datatype.fromvalue({'base': 'time', 'format': 'HH:mm:ss'})
+    assert t.formatted(t.parse('11:11:11')) == '11:11:11'
+
+
 def test_date():
     with pytest.warns(UserWarning):
         Datatype.fromvalue({'base': 'date', 'format': '2012+12+12'})
