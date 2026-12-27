@@ -495,7 +495,8 @@ class Database:
             values = {}
             for k, v in row.items():
                 if k in t.many_to_many:
-                    assert pk
+                    # Allow integer zero without accepting other falsy keys such as False.
+                    assert pk or type(pk) is int
                     atkey = tuple([t.many_to_many[k].name] +  # noqa: W504
                                   [c.name for c in t.many_to_many[k].columns])
                     # We distinguish None - meaning NULL - and [] - meaning no items - as
@@ -598,6 +599,9 @@ class TableReadSpec:
                 d[k] = self.converters[k][1](v) if v is not None else None
         pk = d[self.translate(self.name, self.table.primary_key[0])] \
             if self.table.primary_key and len(self.table.primary_key) == 1 else None
+        # Association tables store keys as TEXT, but custom readers may return integer keys.
+        if self.references and type(pk) is int and pk not in self.references:
+            pk = str(pk)
         d.update({self.translate(self.name, k): [] for k in self.table.many_to_many})
         d.update(self.references.get(pk, {}))
         return d

@@ -7,7 +7,7 @@ from datetime import date
 
 import pytest
 
-from csvw import TableGroup, Column, Table, ForeignKey
+from csvw import TableGroup, Column, Table, ForeignKey, Datatype
 from csvw.metadata import DATATYPES
 from csvw.db import Database
 
@@ -305,6 +305,39 @@ def test_many_to_many(tg_with_foreign_keys):
     assert res['ref1'] == ['y', 'x']
     assert res['ref2'] == []
     db._connection.close()
+
+
+@pytest.mark.parametrize('datatype, pk, other', [
+    ('integer', 42, 43),
+    ('integer', 0, 1),
+    ('string', '007', '7'),
+])
+def test_many_to_many_owner_keys(tg_with_foreign_keys, tmp_path, datatype, pk, other):
+    def translate(table, column=None):
+        return 'id' if column == 'pk' else column or table
+
+    tg_with_foreign_keys.tabledict['ref'].get_column('pk').datatype = Datatype.fromvalue(datatype)
+    db = Database(tg_with_foreign_keys, fname=tmp_path / 'test.sqlite', translate=translate)
+    keys = ['New York', '007', '007']
+    db.write(ref=[{'pk': pk, 'ref1': keys, 'ref2': ['007']},
+                  {'pk': other, 'ref1': [], 'ref2': []}],
+             data=[{'v': '007'}, {'v': 'New York'}])
+    assert db.read()['ref'] == [
+        {'id': pk, 'ref1': keys, 'ref2': ['007']},
+        {'id': other, 'ref1': [], 'ref2': []},
+    ]
+
+
+@pytest.mark.parametrize('datatype, pk', [
+    ('integer', None),
+    ('string', ''),
+    ('boolean', False),
+])
+def test_many_to_many_invalid_owner_keys(tg_with_foreign_keys, tmp_path, datatype, pk):
+    tg_with_foreign_keys.tabledict['ref'].get_column('pk').datatype = Datatype.fromvalue(datatype)
+    db = Database(tg_with_foreign_keys, fname=tmp_path / 'test.sqlite')
+    with pytest.raises(AssertionError):
+        db.write(ref=[{'pk': pk, 'ref1': ['x']}], data=[{'v': 'x'}])
 
 
 @pytest.mark.parametrize('translate_context', [False, True])
