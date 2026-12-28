@@ -407,13 +407,10 @@ class Database:
             db: sqlite3.Connection,
             table: TableSpec,
             context: str | None,
-    ) -> dict[str, tuple[str, str] | str]:
+    ) -> dict[str, list[tuple[str, str] | str]]:
         """Select data from an association table, grouped by first foreign key."""
         qt = functools.partial(self._qt, table.name)
-        if context is not None:
-            context_sql = f"WHERE {qt('context')} = '{context}'"
-        else:
-            context_sql = ''
+        context_sql = '' if context is None else f"WHERE {qt('context')} = '{context}'"
         sql = (f"SELECT {qt(table.columns[0].name)}, "
                f"       {qt(table.columns[1].name)}, COALESCE({qt('context')}, '') "
                f"FROM {qt()} {context_sql}")
@@ -460,7 +457,7 @@ class Database:
 
                 cols, rows = select(conn, self.translate(tname))
                 for row in rows:
-                    res[self.translate(tname)].append(spec.read_row(zip(cols, row)))
+                    res[self.translate(tname)].append(spec.read_row(zip(cols, row, strict=True)))
         return res
 
     def association_table_context(self, _, column, fkey):
@@ -501,8 +498,7 @@ class Database:
                     # We distinguish None - meaning NULL - and [] - meaning no items - as
                     # values of list-valued columns.
                     refs[atkey].extend([
-                        tuple([pk] + list(self.association_table_context(t, k, vv)))
-                        for vv in (v or [])])
+                        (pk, *list(self.association_table_context(t, k, vv))) for vv in (v or [])])
                 else:
                     if k not in cols:
                         if _skip_extra:

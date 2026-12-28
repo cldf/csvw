@@ -20,7 +20,7 @@ import math
 import re
 import warnings
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import babel.dates
 import babel.numbers
@@ -35,15 +35,15 @@ if TYPE_CHECKING:  # pragma: no cover
 
 __all__ = ['DATATYPES']
 
-DATATYPES = {}
+DATATYPES: dict[str, type] = {}
 
 
-def register(cls):  # pylint: disable=C0116
+def register(cls):
     DATATYPES[cls.name] = cls
     return cls
 
 
-def to_binary(s, encoding='utf-8'):  # pylint: disable=C0116
+def to_binary(s: bytes | str, encoding: str = 'utf-8') -> bytes:
     if not isinstance(s, bytes):
         return bytes(s, encoding=encoding)
     return s  # pragma: no cover
@@ -73,7 +73,7 @@ class anyAtomicType:  # noqa: N801
         return self.name
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116,W0613
+    def derived_description(datatype: "csvw.Datatype") -> dict[str, Any]:
         return {}
 
     @staticmethod
@@ -81,7 +81,7 @@ class anyAtomicType:  # noqa: N801
         return v  # pragma: no cover
 
     @staticmethod
-    def to_string(v: object, **_) -> str:  # pylint: disable=C0116
+    def to_string(v: Any, **_) -> str:  # pylint: disable=C0116
         return f'{v}'
 
 
@@ -107,7 +107,7 @@ class string(anyAtomicType):  # noqa: N801
         return {}
 
     @staticmethod
-    def to_python(v, regex=None, **_):  # pylint: disable=C0116
+    def to_python(v, regex: re.Pattern[str] | None = None, **_):  # pylint: disable=C0116
         if regex and not regex.match(v):
             string.value_error(v)
         return v
@@ -120,7 +120,7 @@ class anyURI(string):  # noqa: N801
 
         This datatype corresponds normatively to the XLink href attribute. Its value space includes
         the URIs defined by the RFCs `2396 <https://datatracker.ietf.org/doc/html/rfc2396>`_ and
-        `2732 <https://datatracker.ietf.org/doc/html/rfc2732>`_, but its lexical space doesn’t
+        `2732 <https://datatracker.ietf.org/doc/html/rfc2732>`_, but its lexical space doesn't
         require the character escapes needed to include non-ASCII characters in URIs.
 
     .. note::
@@ -221,7 +221,7 @@ class hexBinary(anyAtomicType):  # noqa: N801
     example = 'ab'
 
     @staticmethod
-    def to_python(v, **_):  # pylint: disable=C0116
+    def to_python(v: str | bytes, **_) -> bytes:  # pylint: disable=C0116
         try:
             res = to_binary(v, encoding='ascii')
         except UnicodeEncodeError:
@@ -233,7 +233,7 @@ class hexBinary(anyAtomicType):  # noqa: N801
         return res
 
     @staticmethod
-    def to_string(v, **_):  # pylint: disable=C0116
+    def to_string(v: bytes, **_) -> str:  # pylint: disable=C0116
         return binascii.hexlify(v).decode().upper()
 
 
@@ -383,7 +383,7 @@ class date(dateTime):  # noqa: N801
     def to_python(v,  # pylint: disable=C0116
                   regex=None, tz_marker=None, pattern=None, fmt=None, **_):
         return with_tz(
-            v.strip(), dateTime.to_python, [], {'regex': regex, 'fmt': fmt, 'pattern': pattern})
+            v.strip(), dateTime.to_python, (), {'regex': regex, 'fmt': fmt, 'pattern': pattern})
 
     @staticmethod
     def to_string(v,   # pylint: disable=C0116,W0221
@@ -430,7 +430,7 @@ class _time(dateTime):  # noqa: N801
         if pattern and 'x' in pattern.lower():
             return dateutil.parser.parse(f'{datetime.date.today().isoformat()}T{v}')
         assert regex is not None
-        return with_tz(v, dateTime._parse, [datetime.datetime, regex], {'tz_marker': tz_marker})
+        return with_tz(v, dateTime._parse, (datetime.datetime, regex), {'tz_marker': tz_marker})
 
     @staticmethod
     def to_string(v, pattern=None, **_):  # pylint: disable=C0116
@@ -485,14 +485,24 @@ class yearMonthDuration(duration):  # noqa: N801
     name = 'yearMonthDuration'
 
 
-def _validate_number_pattern(name, v, pattern, decimalChar, groupChar):  # noqa: N803
+def _validate_number_pattern(
+        name: str,
+        v: str,
+        pattern: str,
+        decimalChar: str | None,  # noqa: N803
+        groupChar: str | None):  # noqa: N803
     # Translate both at once: a decimal comma must not replace a new group comma.
     separators = str.maketrans({groupChar or ',': ',', decimalChar or '.': '.'})
     if not NumberPattern(pattern).is_valid(v.translate(separators)):
         raise ValueError(f'Invalid value "{v}" for {name} with pattern "{pattern}"')
 
 
-def _strip_number_format(v: str, pattern, decimalChar, groupChar) -> tuple:  # noqa: N803
+def _strip_number_format(
+        v: str,
+        pattern: str | None,
+        decimalChar: str | None,  # noqa: N803
+        groupChar: str | None,  # noqa: N803
+) -> tuple[str, _decimal.Decimal | int]:
     """
     Remove group separators and percent or per-mille signs, and turn the decimal separator into ".".
 
@@ -554,12 +564,12 @@ class decimal(anyAtomicType):  # noqa: N801
     minmax = True
     example = '5'
 
-    _special = {
+    _special: ClassVar[dict[str, str]] = {
         'INF': 'Infinity',
         '-INF': '-Infinity',
         'NaN': 'NaN',
     }
-    _reverse_special = {v: k for k, v in _special.items()}
+    _reverse_special: ClassVar[dict[str, str]] = {v: k for k, v in _special.items()}
 
     @staticmethod
     def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116
@@ -569,7 +579,12 @@ class decimal(anyAtomicType):  # noqa: N801
         return {}
 
     @staticmethod
-    def to_python(v, pattern=None, decimalChar=None, groupChar=None):  # noqa: N803
+    def _get_pattern_decimal_group(kw):
+        return (kw.get(n) for n in ('pattern', 'decimalChar', 'groupChar'))
+
+    @staticmethod
+    def to_python(v: str, **kw):
+        pattern, decimalChar, groupChar = decimal._get_pattern_decimal_group(kw)  # noqa: N806
         if any((
             isinstance(v, str) and 'e' in v.lower(),
             isinstance(v, str) and
@@ -593,7 +608,8 @@ class decimal(anyAtomicType):  # noqa: N801
         return None  # pragma: no cover
 
     @staticmethod
-    def to_string(v, pattern=None, decimalChar=None, groupChar=None):  # noqa: N803
+    def to_string(v: Any, **kw):
+        pattern, decimalChar, groupChar = decimal._get_pattern_decimal_group(kw)  # noqa: N806
         if f'{v}' in decimal._reverse_special:
             return decimal._reverse_special[f'{v}']
 
@@ -622,7 +638,7 @@ class integer(decimal):  # noqa: N801
     Maps to `int`.
     """
     name = 'integer'
-    range: tuple[int, int] | None = None
+    range: tuple[int | float, int | float] | None = None
 
     @classmethod
     def to_python(cls, v, **kw):  # pylint: disable=C0116,W0221
@@ -911,7 +927,7 @@ class normalizedString(string):  # noqa: N801
             for c in '\r\n\t':
                 v = v.replace(c, ' ')
             v = v.strip()
-        return string.to_python(v, '')
+        return string.to_python(v)
 
 
 @register
@@ -1054,7 +1070,7 @@ def _get_sep(dfmt, options):
     return None
 
 
-def dt_format_and_regex(fmt, no_date=False):
+def dt_format_and_regex(fmt: str | dict[str, str] | None, no_date: bool = False) -> dict[str, Any]:
     """
 
     .. seealso:: http://w3c.github.io/csvw/syntax/#formats-for-dates-and-times
@@ -1065,11 +1081,11 @@ def dt_format_and_regex(fmt, no_date=False):
     if isinstance(fmt, dict) and list(fmt.keys()) == ['pattern']:
         fmt = fmt['pattern']
 
-    pattern = fmt
+    pattern: str = fmt
 
     # First, we strip off an optional timezone marker:
     tz_marker = None
-    match = re.search('(?P<marker> ?[xX]{1,3})$', fmt)
+    match = re.search('(?P<marker> ?[xX]{1,3})$', pattern)
     if match:
         tz_marker = match.group('marker')
         if len(set(tz_marker.strip())) != 1:  # mixing x and X is not allowed!

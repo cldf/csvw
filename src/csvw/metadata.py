@@ -147,7 +147,7 @@ class Link:  # noqa: PLW1641
         #  Only naive, un-resolved comparison is supported at the moment.
         return self.string == other.string if isinstance(other, Link) else False
 
-    def resolve(self, base):
+    def resolve(self, base) -> str | pathlib.Path:
         """
         Resolve a `Link` relative to `base`.
 
@@ -251,7 +251,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
         self._set_constraints()
         self._validate_constraints()
 
-    def _validate_constraints(self):  # noqa: C901
+    def _validate_constraints(self):
         def error_if(msg, *conditions):
             if any(conditions):
                 raise ValueError(msg)
@@ -278,7 +278,8 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
                 'maxInclusive, minExclusive, or maxExclusive are specified and the base '
                 'datatype is not a numeric, date/time, or duration type.',
                 *[getattr(self, at) for at in
-                    ['minimum', 'maximum', 'minExclusive', 'maxExclusive', 'minInclusive', 'maxInclusive']])
+                    ['minimum', 'maximum',
+                     'minExclusive', 'maxExclusive', 'minInclusive', 'maxInclusive']])
 
         if not isinstance(
                 self.basetype(),
@@ -308,10 +309,10 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
             raise ValueError('datatype @id MUST NOT be the URL of a built-in datatype.')
 
         if isinstance(self.basetype(), DATATYPES['decimal']) and \
-                'pattern' in self.derived_description:
-            if not set(self.derived_description['pattern']).issubset(set('#0.,;%‰E-+')):
-                self.format = None
-                warnings.warn('Invalid number pattern')
+                'pattern' in self.derived_description and \
+                not set(self.derived_description['pattern']).issubset(set('#0.,;%‰E-+')):
+            self.format = None
+            warnings.warn('Invalid number pattern')
 
     def _set_constraints(self):
         for att in ('length', 'maxLength', 'minLength'):
@@ -472,9 +473,8 @@ class Description(DescriptionBase):  # pylint: disable=R0902
 
     def inherit_null(self) -> list[str]:
         """Inheritance of null is a special case due to the default value not being None."""
-        if self.null == [""]:
-            if self._parent and hasattr(self._parent, 'inherit_null'):
-                return self._parent.inherit_null()
+        if self.null == [""] and self._parent and hasattr(self._parent, 'inherit_null'):
+            return self._parent.inherit_null()
         return self.null
 
 
@@ -676,7 +676,7 @@ class Schema(Description):
         self.rowTitles = self.rowTitles if isinstance(self.rowTitles, list) else [self.rowTitles]
 
         virtual, seen, names = False, set(), set()
-        for i, col in enumerate(self.columns):
+        for col in self.columns:
             virtual = self._check_col(col, virtual, names, seen)
             col._parent = self  # pylint: disable=protected-access
         for colref in self.primaryKey or []:
@@ -862,7 +862,14 @@ class TableLike(Description):
             return self._parent._fname.parent  # pylint: disable=protected-access
         return self._fname.parent if self._fname else None  # pylint: disable=protected-access
 
-    def expand(self, tmpl: URITemplate, row: dict, _row, _name=None, qname=False) -> str:
+    def expand(
+            self,
+            tmpl: URITemplate,
+            row: dict[str, Any],
+            _row: str | int,
+            _name: str = '',
+            qname: bool = False,
+    ) -> str | pathlib.Path:
         """
         Expand a `URITemplate` using `row`, `_row` and `_name` as context and resolving the result
         against `TableLike.url`.
@@ -893,12 +900,11 @@ class TableLike(Description):
                     _name=_name,
                     **{_k: _v for _k, _v in row.items() if isinstance(_k, str)}
                 )).resolve(self.url.resolve(self.base) if self.url else self.base)
-        if not isinstance(res, pathlib.Path):
-            if qname:
-                for prefix, url in NAMESPACES.items():
-                    if res.startswith(url):
-                        res = res.replace(url, prefix + ':')
-                        break
+        if (not isinstance(res, pathlib.Path)) and qname:
+            for prefix, url in NAMESPACES.items():
+                if res.startswith(url):
+                    res = res.replace(url, prefix + ':')
+                    break
         return res
 
 
@@ -962,7 +968,7 @@ class Table(TableLike):
     .. seealso:: `<https://www.w3.org/TR/tabular-metadata/#tables>`_
     """
     suppressOutput: bool = False  # noqa: N815
-    _comments = []
+    _comments: list[str] = dataclasses.field(default_factory=list)
 
     def add_foreign_key(self, colref, ref_resource, ref_colref):
         """
@@ -1086,7 +1092,7 @@ class Table(TableLike):
                 if zipfname.exists():
                     zipf = stack.enter_context(zipfile.ZipFile(zipfname))  # pylint: disable=R1732
                     handle = io.TextIOWrapper(
-                        zipf.open([n for n in zipf.namelist() if n.endswith(fpath.name)][0]),
+                        zipf.open(next(n for n in zipf.namelist() if n.endswith(fpath.name))),
                         encoding=dialect.encoding)
 
         return stack.enter_context(UnicodeReaderWithLineNumber(handle, dialect=dialect))
@@ -1095,7 +1101,7 @@ class Table(TableLike):
         if not strict:
             if self.tableSchema.columns and len(self.tableSchema.columns) < len(header):
                 warnings.warn('Column number mismatch')
-            for name, col in zip(header, self.tableSchema.columns):
+            for name, col in zip(header, self.tableSchema.columns, strict=False):
                 res = col.has_title(name)
                 if (not col.name) and not res:
                     warnings.warn('Incompatible table models')
@@ -1114,7 +1120,7 @@ class Table(TableLike):
         required = {h: j for j, h, c in header_cols if c and c.required}
         res = parse_spec.row_implementation()
 
-        for (j, k, col), v in zip(header_cols, row.row):
+        for (j, k, col), v in zip(header_cols, row.row, strict=False):
             # see http://w3c.github.io/csvw/syntax/#parsing-cells
             if col:
                 try:
@@ -1162,7 +1168,8 @@ class Table(TableLike):
             # Note that virtual columns are only allowed to come **after** regular ones,
             # so we can simply zip the whole columns list, and silently ignore surplus
             # virtual columns.
-            header_cols = list(zip(header, self.tableSchema.columns))
+            header_cols = list[tuple[str, Column]](
+                zip(header, self.tableSchema.columns, strict=False))
         elif not strict and self.tableSchema.columns and \
                 (len(self.tableSchema.columns) < len(header)):
             header_cols = []
@@ -1263,7 +1270,7 @@ class ForeignKeyInstance:
         if len(self.fk) != len(self.pk):
             raise ValueError(
                 'Foreign key error: non-matching number of columns in source and target')
-        for scol, tcol in zip(self.fk, self.pk):
+        for scol, tcol in zip(self.fk, self.pk, strict=True):
             scolumn = self.source_table.tableSchema.get_column(scol, strict=strict)
             tcolumn = self.target_table.tableSchema.get_column(tcol, strict=strict)
             if not (scolumn and tcolumn):

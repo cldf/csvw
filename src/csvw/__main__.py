@@ -10,9 +10,9 @@ import sys
 
 from termcolor import colored
 
-from csvw import CSVW, TableGroup
-from csvw.db import Database
-from csvw.metadata_utils import metadata2markdown
+from .db import Database
+from .metadata import CSVW, TableGroup
+from .metadata_utils import metadata2markdown
 
 
 def parsed_args(desc, args, *argspecs):
@@ -57,7 +57,7 @@ def csvwdescribe(args=None, test=False):
     else:
         fargs.extend(['--type', 'package'])
 
-    dp = json.loads(subprocess.check_output([frictionless] + fargs + args.csv))
+    dp = json.loads(subprocess.check_output([frictionless, *fargs, *args.csv]))
     if onefile:
         dp = {'resources': [dp], 'profile': 'data-package'}
 

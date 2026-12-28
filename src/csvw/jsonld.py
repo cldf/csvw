@@ -10,7 +10,7 @@ import math
 import pathlib
 import re
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 
 from isodate.duration import Duration
 from rdflib import Graph, Literal, URIRef
@@ -62,9 +62,9 @@ class Triple:
     """
     A table cell's data as RDF triple.
     """
-    about: str
+    about: str | None
     property: str
-    value: str
+    value: str | list
 
     def as_rdflib_triple(self) -> tuple[URIRef, URIRef, URIRef | Literal]:
         """The triple suitable for inclusion in an rdflib.Graph."""
@@ -82,7 +82,7 @@ class Triple:
             prop: str,
             val: Any,
             rownum: int,
-    ) -> 'Triple':
+    ) -> Self:
         """
         Instantiate a triple from the data (and metadata) of a column value.
         """
@@ -148,7 +148,7 @@ def to_json(obj, flatten_list=False):
 
 
 def _merged_triples(triples: Iterable[Triple]) -> list[Triple]:
-    merged = []
+    merged, triple = [], None
     for triple in triples:
         if isinstance(triple.value, list):
             # We check, whether a list-valued triple for the same property is already present.

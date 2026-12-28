@@ -1,7 +1,7 @@
 """Support for reading delimiter-separated value files.
 
 This module contains unicode aware replacements for :func:`csv.reader`
-and :func:`csv.writer`. It was stolen/extracted from the ``csvkit``
+and :func:`csv.writer`. It was extracted from the ``csvkit``
 project to allow re-use when the whole ``csvkit`` package isn't
 required.
 
@@ -9,10 +9,11 @@ The original implementations were largely copied from
 `examples in the csv module documentation <http://docs.python.org/library/csv.html\
 #examples>`_.
 
-.. seealso:: http://en.wikipedia.org/wiki/Delimiter-separated_values
+.. seealso:: https://en.wikipedia.org/wiki/Delimiter-separated_values
 """
 import codecs
 import collections
+import contextlib
 import csv
 import functools
 import io
@@ -42,6 +43,7 @@ PathType = str | pathlib.Path
 LinesOrPath = PathType | IO | Iterable[str]
 # Note: The value for restkey is a list of all surplus column values.
 DictRowType = collections.OrderedDict[str, str | list[str]]
+DialectSpecType = Dialect | str
 
 
 def normalize_encoding(encoding: str) -> str:
@@ -68,7 +70,7 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
         ...     writer.writerow(['ä', 'ö', 'ü'])
     """
 
-    def __init__(self, f: PathType | None = None, dialect: Dialect | str | None = None, **kw):
+    def __init__(self, f: PathType | None = None, dialect: DialectSpecType | None = None, **kw):
         self.f = f
         self.encoding = kw.pop('encoding', 'utf-8')
         if isinstance(dialect, Dialect):
@@ -86,11 +88,8 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
         self.writer = None
 
     def __enter__(self):
-        if isinstance(self.f, (str, pathlib.Path)):
-            if isinstance(self.f, pathlib.Path):
-                self.f = str(self.f)
-
-            self.f = open(self.f, 'w', encoding=self.encoding, newline='')
+        if isinstance(self.f, PathType):
+            self.f = pathlib.Path(self.f).open('w', encoding=self.encoding, newline='')
             self._close = True
         elif self.f is None:
             self.f = io.StringIO(newline='')
@@ -159,11 +158,11 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
         ['FK', 'Year', 'Location name', 'Value', 'binary', 'anyURI', 'email', 'boolean', 'array',
         'geojson']
     """
-    def __init__(self, f: LinesOrPath, dialect: Dialect | str | None = None, **kw):
+    def __init__(self, f: LinesOrPath, dialect: DialectSpecType | None = None, **kw):
         self.f = f
         self.encoding = normalize_encoding(kw.pop('encoding', 'utf-8-sig'))
         self.newline = kw.pop('lineterminator', None)
-        self.dialect = dialect if isinstance(dialect, Dialect) else None
+        self.dialect: Dialect | None = dialect if isinstance(dialect, Dialect) else None
         self.lineno = None
         self.reader = None
         if self.dialect:
@@ -190,11 +189,8 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
         self._reader_encoding = self.encoding
 
     def __enter__(self):
-        if isinstance(self.f, (str, pathlib.Path)):
-            if isinstance(self.f, pathlib.Path):
-                self.f = str(self.f)
-
-            self.f = open(self.f, encoding=self.encoding, newline=self.newline or '')
+        if isinstance(self.f, PathType):
+            self.f = pathlib.Path(self.f).open(encoding=self.encoding, newline=self.newline or '')
             self._close = True
         elif not hasattr(self.f, 'read'):
             lines = []
@@ -295,14 +291,12 @@ class UnicodeDictReader(UnicodeReader):
     def fieldnames(self) -> list[str] | None:
         """Get the fieldnames, i.e. the dictionary keys for the rows."""
         if self._fieldnames is None:
-            try:  # Read the first row.
+            with contextlib.suppress(StopIteration):
+                # Read the first row.
                 self._fieldnames = super().__next__()
-            except StopIteration:  # No rows, so no fieldnames is ok.
-                pass
         self.line_num = self.reader.line_num
-        if self._fieldnames:
-            if len(set(self._fieldnames)) != len(self._fieldnames):
-                warnings.warn('Duplicate column names!')
+        if self._fieldnames and len(set(self._fieldnames)) != len(self._fieldnames):
+            warnings.warn('Duplicate column names!')
         return self._fieldnames
 
     def __next__(self) -> DictRowType:
@@ -321,7 +315,7 @@ class UnicodeDictReader(UnicodeReader):
 
     def item(self, row) -> DictRowType:
         """Turn a row into a dict."""
-        d = collections.OrderedDict((k, v) for k, v in zip(self.fieldnames, row))
+        d = collections.OrderedDict((k, v) for k, v in zip(self.fieldnames, row, strict=False))
         lf = len(self.fieldnames)
         lr = len(row)
         if lf < lr:
@@ -394,7 +388,7 @@ def iterrows(
 reader = iterrows
 
 
-def rewrite(fname: PathType, visitor: Callable[[int, list[str]], None | list[str]], **kw):
+def rewrite(fname: PathType, visitor: Callable[[int, list[str]], list[str] | None], **kw):
     """Utility function to rewrite rows in dsv files.
 
     :param fname: Path of the dsv file to operate on.
@@ -459,7 +453,7 @@ class DictFilter:  # pylint: disable=R0903
             self.header = row
             return row
         if row:
-            item = dict(zip(self.header, row))
+            item = dict(zip(self.header, row, strict=False))
             if self.filter(item):
                 return row
             self.removed += 1
