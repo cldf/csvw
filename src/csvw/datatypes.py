@@ -19,8 +19,8 @@ import json as _json
 import math
 import re
 import warnings
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, ClassVar
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Any, ClassVar, NotRequired, TypedDict
 
 import babel.dates
 import babel.numbers
@@ -66,7 +66,7 @@ class anyAtomicType:  # noqa: N801
     example = 'x'
 
     @classmethod
-    def value_error(cls, v):  # pylint: disable=C0116
+    def value_error(cls, v: str):  # pylint: disable=C0116
         raise ValueError(f'invalid lexical value for {cls.name}: {v}')
 
     def __str__(self) -> str:
@@ -85,6 +85,10 @@ class anyAtomicType:  # noqa: N801
         return f'{v}'
 
 
+class WithRegex(TypedDict):
+    regex: NotRequired[re.Pattern[str]]
+
+
 @register
 class string(anyAtomicType):  # noqa: N801
     """
@@ -96,7 +100,7 @@ class string(anyAtomicType):  # noqa: N801
     name = 'string'
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116
+    def derived_description(datatype: "csvw.Datatype") -> WithRegex:  # pylint: disable=C0116
         if datatype.format:
             # We wrap a regex specified as `format` property into a group and add `$` to
             # make sure the whole string is matched when validating.
@@ -237,6 +241,11 @@ class hexBinary(anyAtomicType):  # noqa: N801
         return binascii.hexlify(v).decode().upper()
 
 
+class WithTrueFalse(TypedDict):
+    true: Sequence[str]
+    false: Sequence[str]
+
+
 @register
 class boolean(anyAtomicType):  # noqa: N801
     """
@@ -256,20 +265,30 @@ class boolean(anyAtomicType):  # noqa: N801
 
     name = 'boolean'
     example = 'false'
+    _default_true = ('true', '1')
+    _default_false = ('false', '0')
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116
+    def derived_description(datatype: "csvw.Datatype") -> WithTrueFalse:  # pylint: disable=C0116
         if datatype.format and isinstance(datatype.format, str) and datatype.format.count('|') == 1:
             true, false = [[v] for v in datatype.format.split('|')]
         else:
             if datatype.format and (
                     (not isinstance(datatype.format, str)) or (datatype.format.count('|') != 1)):
                 warnings.warn('Invalid format spec for boolean')
-            true, false = ['true', '1'], ['false', '0']
+            true, false = boolean._default_true, boolean._default_false
         return {'true': true, 'false': false}
 
     @staticmethod
-    def to_python(v, true=('true', '1'), false=('false', '0'), **_):  # pylint: disable=C0116
+    def to_python(
+            v: str | bool,
+            true: Sequence[str] | None = None,
+            false: Sequence[str] | None = None,
+            **_,
+    ) -> bool | None:
+        true = true or boolean._default_true
+        false = false or boolean._default_false
+
         if isinstance(v, bool) or v is None:
             return v
         if v in true:
@@ -279,7 +298,13 @@ class boolean(anyAtomicType):  # noqa: N801
         raise boolean.value_error(v)
 
     @staticmethod
-    def to_string(v, true=('true', '1'), false=('false', '0'), **_):  # pylint: disable=C0116
+    def to_string(
+            v: bool,
+            true: Sequence[str] | None = None,
+            false: Sequence[str] | None = None, **_,
+    ) -> str:
+        true = true or list(boolean._default_true)
+        false = false or list(boolean._default_false)
         return (true if v else false)[0]
 
 
@@ -299,6 +324,13 @@ def with_tz(v, func: Callable[..., datetime.datetime], args: tuple, kw: dict) ->
     return res
 
 
+class WithDatetimeFormat(TypedDict):
+    fmt: str | None
+    tz_marker: str | None
+    regex: re.Pattern[str] | None
+    pattern: str | None
+
+
 @register
 class dateTime(anyAtomicType):  # noqa: N801
     """
@@ -309,7 +341,7 @@ class dateTime(anyAtomicType):  # noqa: N801
     example = '2018-12-10T20:20:20'
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116
+    def derived_description(datatype: "csvw.Datatype") -> WithDatetimeFormat:
         return dt_format_and_regex(datatype.format)
 
     @staticmethod
@@ -372,7 +404,7 @@ class date(dateTime):  # noqa: N801
     example = '2018-12-10'
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116
+    def derived_description(datatype: "csvw.Datatype") -> WithDatetimeFormat:
         try:
             return dt_format_and_regex(datatype.format or 'yyyy-MM-dd')
         except ValueError:
@@ -416,7 +448,7 @@ class dateTimeStamp(dateTime):  # noqa: N801
     example = '2018-12-10T20:20:20'
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116
+    def derived_description(datatype: "csvw.Datatype") -> WithDatetimeFormat:
         res = dt_format_and_regex(datatype.format or 'yyyy-MM-ddTHH:mm:ss.SSSSSSXXX')
         if not res['tz_marker']:
             raise ValueError('dateTimeStamp must have timezone marker')
@@ -432,11 +464,11 @@ class _time(dateTime):  # noqa: N801
     example = '20:20:20'
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:  # pylint: disable=C0116
+    def derived_description(datatype: "csvw.Datatype") -> WithDatetimeFormat:
         return dt_format_and_regex(datatype.format or 'HH:mm:ss', no_date=True)
 
     @staticmethod
-    def to_python(v, regex=None, tz_marker=None, pattern=None, **_):  # pylint: disable=C0116
+    def to_python(v, regex=None, tz_marker=None, pattern=None, **_):
         if pattern and 'x' in pattern.lower():
             return dateutil.parser.parse(f'{datetime.date.today().isoformat()}T{v}')
         assert regex is not None
@@ -452,7 +484,7 @@ class duration(anyAtomicType):  # noqa: N801
     """
     Maps to `datetime.timedelta`.
 
-    .. code-block: python
+    .. code-block:: python
 
         >>> from csvw import Datatype
         >>> dt = Datatype.fromvalue("datetime")
@@ -1004,6 +1036,10 @@ class html(string):  # noqa: N801
     name = 'html'
 
 
+class WithSchema(TypedDict):
+    schema: NotRequired[dict]
+
+
 @register
 class json(string):  # noqa: N801
     """
@@ -1042,7 +1078,7 @@ class json(string):  # noqa: N801
     example = '{"a": [1,2]}'
 
     @staticmethod
-    def derived_description(datatype: "csvw.Datatype") -> dict:
+    def derived_description(datatype: "csvw.Datatype") -> WithSchema:
         if datatype.format:
             try:
                 schema = _json.loads(datatype.format)
@@ -1069,7 +1105,7 @@ class json(string):  # noqa: N801
         return res
 
     @staticmethod
-    def to_string(v, **_):
+    def to_string(v, **_) -> str:
         return _json.dumps(v)
 
 
@@ -1080,7 +1116,10 @@ def _get_sep(dfmt, options):
     return None
 
 
-def dt_format_and_regex(fmt: str | dict[str, str] | None, no_date: bool = False) -> dict[str, Any]:
+def dt_format_and_regex(
+        fmt: str | dict[str, str] | None,
+        no_date: bool = False,
+) -> WithDatetimeFormat:
     """
 
     .. seealso:: http://w3c.github.io/csvw/syntax/#formats-for-dates-and-times
@@ -1210,7 +1249,7 @@ class NumberPattern:
 
     .. seealso:: `<https://www.unicode.org/reports/tr35/tr35-numbers.html#Number_Format_Patterns>`_
     """
-    def __init__(self, pattern):
+    def __init__(self, pattern: str):
         assert pattern.count(';') <= 1
         self.positive, _, self.negative = pattern.partition(';')
         if not self.negative:

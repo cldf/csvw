@@ -22,8 +22,8 @@ import re
 import shutil
 import warnings
 import zipfile
-from collections.abc import Generator, Iterable
-from typing import Any, Literal, Self, TypeVar
+from collections.abc import Generator, Iterable, Sequence
+from typing import Any, Literal, Self, TypeVar, get_args
 from urllib.parse import urljoin, urlparse, urlunparse
 
 import uritemplate
@@ -41,6 +41,7 @@ from .metadata_utils import (
     dialect_props,
     valid_context_property,
 )
+from .utils import PathType
 
 DEFAULT = object()
 HTTP_OK = 200
@@ -63,6 +64,7 @@ OrderedType = int | float | decimal.Decimal | datetime.date | datetime.datetime 
 ColRefType = tuple[str]
 RowType = collections.OrderedDict[str, Any]
 T = TypeVar('T')
+DirectionType = Literal["ltr", "rtl", "auto", "inherit"]
 
 
 class Invalid:  # pylint: disable=R0903,C0115:
@@ -98,18 +100,18 @@ class Dialect(BaseDialect):
 
 class URITemplate(uritemplate.URITemplate):  # noqa: PLW1641
     """URITemplate properties support expansion, given suitable context."""
-    def __eq__(self, other):
+    def __eq__(self, other) -> bool:
         if isinstance(other, str):
             return self.uri == other
         if not hasattr(other, 'uri'):
             return False
         return super().__eq__(other)
 
-    def asdict(self, **_):  # pylint: disable=C0116
+    def asdict(self, **_) -> str:  # pylint: disable=C0116
         return f'{self}'
 
 
-def convert_uri_template(v):  # pylint: disable=C0116
+def convert_uri_template(v) -> URITemplate | Invalid | None:  # pylint: disable=C0116
     if v is None:
         return None  # pragma: no cover
     if not isinstance(v, str):
@@ -124,13 +126,13 @@ class Link:  # noqa: PLW1641
     .. seealso:: http://w3c.github.io/csvw/metadata/#link-properties
     """
 
-    def __init__(self, string: str | pathlib.Path):
-        if not isinstance(string, (str, pathlib.Path)):
+    def __init__(self, string: PathType):
+        if not isinstance(string, PathType):
             raise ValueError('Invalid value for link property')
         self.string = string
 
     @classmethod
-    def from_value(cls, v: Self | str | pathlib.Path) -> Self:  # pylint: disable=C0116
+    def from_value(cls, v: Self | PathType) -> Self:  # pylint: disable=C0116
         if isinstance(v, Link):
             return v  # pragma: no cover
         return cls(v)
@@ -147,7 +149,7 @@ class Link:  # noqa: PLW1641
         #  Only naive, un-resolved comparison is supported at the moment.
         return self.string == other.string if isinstance(other, Link) else False
 
-    def resolve(self, base) -> str | pathlib.Path:
+    def resolve(self, base) -> PathType:
         """
         Resolve a `Link` relative to `base`.
 
@@ -168,30 +170,27 @@ class NaturalLanguage(collections.OrderedDict):
 
     .. seealso:: http://w3c.github.io/csvw/metadata/#natural-language-properties
     """
-    def __init__(
-            self, value: str | list[str] | tuple[str] | dict[str, str | list[str] | tuple[str]]):
+    def __init__(self, value: str | Sequence[str] | dict[str, str | Sequence[str]]):
         super().__init__()
         self.value = value
         if isinstance(self.value, str):
             self[None] = [self.value]
-        elif isinstance(self.value, (list, tuple)):
-            if not all(isinstance(v, str) for v in self.value):
-                warnings.warn('titles with array values containing non-string values are ignored')
-            else:
-                self[None] = list(self.value)
         elif isinstance(self.value, dict):
             for k, v in self.value.items():
                 if not tags.check(k):
                     raise ValueError('Invalid language tag for NaturalLanguage')
-                if not isinstance(v, (list, tuple)):
+                if isinstance(v, str):
                     v = [v]
-                titles = []
-                for vv in v:
-                    if isinstance(vv, str):
-                        titles.append(vv)
-                    else:
-                        warnings.warn('Title with value which is not a string is ignored')
-                self[k] = titles
+                if not all(isinstance(vv, str) for vv in v):
+                    warnings.warn(
+                        'titles with array values containing non-string values are ignored')
+                else:
+                    self[k] = list(v)
+        elif isinstance(self.value, Sequence):
+            if not all(isinstance(v, str) for v in self.value):
+                warnings.warn('titles with array values containing non-string values are ignored')
+            else:
+                self[None] = list(self.value)
         else:
             raise ValueError('invalid value type for NaturalLanguage')
 
@@ -241,6 +240,9 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
     minExclusive: bool | None = None  # noqa: N815
     maxExclusive: bool | None = None  # noqa: N815
 
+    _min_max_attrs = (
+        'minimum', 'maximum', 'minExclusive', 'maxExclusive', 'minInclusive', 'maxInclusive')
+
     def __post_init__(self):
         self.base = functools.partial(
             utils.type_checker,
@@ -277,9 +279,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
                 'Applications MUST raise an error if minimum, minInclusive, maximum, '
                 'maxInclusive, minExclusive, or maxExclusive are specified and the base '
                 'datatype is not a numeric, date/time, or duration type.',
-                *[getattr(self, at) is not None for at in
-                    ['minimum', 'maximum',
-                     'minExclusive', 'maxExclusive', 'minInclusive', 'maxInclusive']])
+                *[getattr(self, at) is not None for at in self._min_max_attrs])
 
         if not isinstance(
                 self.basetype(),
@@ -320,9 +320,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
     def _set_constraints(self):
         for att in ('length', 'maxLength', 'minLength'):
             setattr(self, att, utils.optcast(int)(getattr(self, att)))
-        for attr_ in [
-            'minimum', 'maximum', 'minInclusive', 'maxInclusive', 'minExclusive', 'maxExclusive'
-        ]:
+        for attr_ in self._min_max_attrs:
             if getattr(self, attr_) is not None:
                 setattr(self, attr_, self.parse(getattr(self, attr_)))
 
@@ -349,9 +347,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
     def asdict(self, omit_defaults=True) -> dict:
         """The datatype serialized as dict suitable for conversion to JSON."""
         res = DescriptionBase.asdict(self, omit_defaults=omit_defaults)
-        for attr_ in [
-            'minimum', 'maximum', 'minInclusive', 'maxInclusive', 'minExclusive', 'maxExclusive'
-        ]:
+        for attr_ in self._min_max_attrs:
             if attr_ in res:
                 res[attr_] = self.formatted(res[attr_])
         if len(res) == 1 and 'base' in res:
@@ -432,7 +428,7 @@ class Description(DescriptionBase):  # pylint: disable=R0902
     propertyUrl: URITemplate | Invalid | None = None  # noqa: N815
     required: bool | None = None
     separator: str | None = None
-    textDirection: Literal["ltr", "rtl", "auto", "inherit"] | None = None  # noqa: N815
+    textDirection: DirectionType | None = None  # noqa: N815
     valueUrl: URITemplate | Invalid | None = None  # noqa: N815
 
     def __post_init__(self):
@@ -455,7 +451,7 @@ class Description(DescriptionBase):  # pylint: disable=R0902
             None,
             self.textDirection,
             allow_none=True,
-            cond=lambda v: v in [None, "ltr", "rtl", "auto", "inherit"])
+            cond=lambda v: (v is None) or v in get_args(DirectionType))
         for att in ('valueUrl', 'aboutUrl', 'propertyUrl'):
             if getattr(self, att) is not None:
                 setattr(self, att, convert_uri_template(getattr(self, att)))
@@ -767,7 +763,7 @@ class TableLike(Description):
     """
     dialect: str | Dialect | None = None
     notes: list[str] = dataclasses.field(default_factory=list)
-    tableDirection: Literal['rtl', 'ltr', 'auto'] = 'auto'  # noqa: N815
+    tableDirection: DirectionType = 'auto'  # noqa: N815
     tableSchema: Schema | None = None  # noqa: N815
     transformations: list = dataclasses.field(default_factory=list)
     url: Link | None = None
@@ -782,7 +778,7 @@ class TableLike(Description):
             self.dialect = Dialect(**dialect_props(self.dialect))
 
         self.tableDirection = utils.type_checker(
-            str, 'auto', self.tableDirection, cond=lambda s: s in ['rtl', 'ltr', 'auto'])
+            str, 'auto', self.tableDirection, cond=lambda s: s in get_args(DirectionType))
         self.tableSchema = Schema.fromvalue(self.tableSchema)
 
         if not isinstance(self.transformations, list):
