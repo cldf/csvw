@@ -84,9 +84,23 @@ exclude = [".tox"]
 
 [tool.ruff.lint]
 # E/F match default Flake8; D enables pydocstyle checks (since you ignored specific D rules)
-select = ["UP", "N", "C90", "PL", "E", "F"]
+select = [
+    "C4",
+    "I",
+    "TC",
+    "RUF",
+    "B",
+    "SIM",
+    "UP",
+    "N",
+    "C90",
+    "PL",
+    "E",
+    "F",
+]
 ignore = [
     "PLW2901",
+    "B028",
 ]
 
 [tool.pytest.ini_options]

@@ -1,12 +1,12 @@
 """
 CLI for the csvw package.
 """
-import sys
-import json
-import shutil
-import pathlib
 import argparse
+import json
+import pathlib
+import shutil
 import subprocess
+import sys
 
 from termcolor import colored
 

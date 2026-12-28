@@ -8,27 +8,27 @@ a basic datatype and additional behaviour.
 
 .. seealso:: http://w3c.github.io/csvw/metadata/#datatypes
 """
+import base64
+import binascii
+import collections
+import datetime
+import decimal as _decimal
 import functools
-import re
+import itertools
 import json as _json
 import math
-import base64
-from typing import TYPE_CHECKING, Any
-import decimal as _decimal
-import binascii
-import datetime
+import re
 import warnings
-import itertools
-import collections
 from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
-import isodate
-import rfc3986
-import babel.numbers
 import babel.dates
-from babel.dates import format_date
-import jsonschema
+import babel.numbers
 import dateutil.parser
+import isodate
+import jsonschema
+import rfc3986
+from babel.dates import format_date
 
 if TYPE_CHECKING:  # pragma: no cover
     import csvw
@@ -572,7 +572,7 @@ class decimal(anyAtomicType):  # noqa: N801
     def to_python(v, pattern=None, decimalChar=None, groupChar=None):  # noqa: N803
         if any((
             isinstance(v, str) and 'e' in v.lower(),
-            isinstance(v, str) and  # noqa: W504
+            isinstance(v, str) and
             re.search(f"{re.escape(groupChar or ',')}{re.escape(groupChar or ',')}+", v),
         )):
             raise ValueError('Invalid value for decimal')

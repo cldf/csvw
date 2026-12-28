@@ -1,27 +1,27 @@
 """
 Functionality to transform CSVW row values to RDF.
 """
-import re
+import collections
+import dataclasses
+import datetime
+import decimal
 import json
 import math
-from typing import TYPE_CHECKING, Any
-import decimal
 import pathlib
-import datetime
-import collections
+import re
 from collections.abc import Iterable
-import dataclasses
+from typing import TYPE_CHECKING, Any
 
-from rdflib import Graph, URIRef, Literal
-from rfc3986 import URIReference
 from isodate.duration import Duration
+from rdflib import Graph, Literal, URIRef
+from rfc3986 import URIReference
 
 from .utils import is_url
 
 if TYPE_CHECKING:
-    from .metadata import Table, Column  # pragma: no cover
+    from .metadata import Column, Table  # pragma: no cover
 
-__all__ = ['group_triples', 'to_json', 'Triple', 'format_value']
+__all__ = ['Triple', 'format_value', 'group_triples', 'to_json']
 
 
 def format_value(value: Any, col: 'Column') -> str:  # noqa: PLR0911,C901

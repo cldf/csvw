@@ -25,20 +25,21 @@ SQLite support has the following limitations:
 - regex constraints on strings (as specified via a :class:`csvw.Datatype`'s format attribute) are
   not enforced by the database.
 """
-import json
-from typing import Protocol, Any, Self
+import collections
+import contextlib
+import dataclasses
 import decimal
+import functools
+import json
 import pathlib
 import sqlite3
-import functools
-import contextlib
-import collections
-from collections.abc import Sequence, Iterator, Callable
-import dataclasses
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any, Protocol, Self
 
 import csvw
 from csvw.datatypes import DATATYPES
-from csvw.metadata import TableGroup, Datatype
+from csvw.metadata import Datatype, TableGroup
+
 from .utils import optcast
 
 
@@ -495,7 +496,7 @@ class Database:
             for k, v in row.items():
                 if k in t.many_to_many:
                     assert pk
-                    atkey = tuple([t.many_to_many[k].name] +  # noqa: W504
+                    atkey = tuple([t.many_to_many[k].name] +
                                   [c.name for c in t.many_to_many[k].columns])
                     # We distinguish None - meaning NULL - and [] - meaning no items - as
                     # values of list-valued columns.

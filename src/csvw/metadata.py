@@ -6,43 +6,55 @@ This module implements (partially) the W3C recommendation
 
 .. seealso:: https://www.w3.org/TR/tabular-metadata/
 """
-import io
-import logging
-import re
-import json
-import shutil
-import decimal
-import pathlib
-from typing import Any, Literal, TypeVar, Self
-import zipfile
-import datetime
-import operator
-import warnings
-import functools
-import itertools
-import contextlib
 import collections
-from collections.abc import Iterable, Generator
+import contextlib
 import dataclasses
+import datetime
+import decimal
+import functools
+import io
+import itertools
+import json
+import logging
+import operator
+import pathlib
+import re
+import shutil
+import warnings
+import zipfile
+from collections.abc import Generator, Iterable
+from typing import Any, Literal, Self, TypeVar
 from urllib.parse import urljoin, urlparse, urlunparse
 
-from language_tags import tags
 import uritemplate
+from language_tags import tags
 
-from . import utils
+from . import jsonld, utils
 from .datatypes import DATATYPES
-from .dsv import Dialect as BaseDialect, UnicodeReaderWithLineNumber, UnicodeWriter
+from .dsv import Dialect as BaseDialect
+from .dsv import UnicodeReaderWithLineNumber, UnicodeWriter
 from .frictionless import DataPackage
-from . import jsonld
-from .metadata_utils import DescriptionBase, dataclass_asdict, NAMESPACES, dialect_props, \
-    valid_context_property
+from .metadata_utils import (
+    NAMESPACES,
+    DescriptionBase,
+    dataclass_asdict,
+    dialect_props,
+    valid_context_property,
+)
 
 DEFAULT = object()
 HTTP_OK = 200
 
 __all__ = [
-    'TableGroup', 'Table', 'Column', 'ForeignKey', 'Link', 'NaturalLanguage', 'Datatype',
-    'is_url', 'CSVW',
+    'CSVW',
+    'Column',
+    'Datatype',
+    'ForeignKey',
+    'Link',
+    'NaturalLanguage',
+    'Table',
+    'TableGroup',
+    'is_url',
 ]
 
 is_url = utils.is_url
@@ -266,7 +278,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
                 'maxInclusive, minExclusive, or maxExclusive are specified and the base '
                 'datatype is not a numeric, date/time, or duration type.',
                 *[getattr(self, at) for at in
-                    'minimum maximum minExclusive maxExclusive minInclusive maxInclusive'.split()])
+                    ['minimum', 'maximum', 'minExclusive', 'maxExclusive', 'minInclusive', 'maxInclusive']])
 
         if not isinstance(
                 self.basetype(),
@@ -1087,12 +1099,12 @@ class Table(TableLike):
                 res = col.has_title(name)
                 if (not col.name) and not res:
                     warnings.warn('Incompatible table models')
-                if (isinstance(res, str) and  # noqa: W504
+                if (isinstance(res, str) and
                         res.split('-')[0] not in ['und', (self.lang or 'und').split('-')[0]]):
                     warnings.warn('Incompatible column titles')
         return header
 
-    def _read_row(  # noqa: C901
+    def _read_row(
             self,
             row: CsvRow,
             parse_spec: RowParseSpec,
@@ -1113,8 +1125,7 @@ class Table(TableLike):
                         res[col.header] = v
                     else:
                         parse_spec.log_error(f'{row.fname}:{row.lineno}:{j + 1} {k}: {e}')
-                if k in required:
-                    del required[k]
+                required.pop(k, None)
             else:
                 if parse_spec.strict:
                     warnings.warn(f'Unspecified column "{k}" in table {self.local_name}')
@@ -1444,11 +1455,10 @@ class ReferencedTable:
         for row in self.table.iterdicts(log=self.log):
             for pk in self.pks:
                 vals = itemgetters[pk](row)
-                if vals in self.refs[pk]:
+                if (vals in self.refs[pk]) and strict:
                     # Values for a primary key are not unique!
                     # https://w3c.github.io/csvw/tests/#manifest-validation#test258
-                    if strict:
-                        success = False
+                    success = False
                 self.refs[pk].add(vals)
         return success
 
@@ -1460,13 +1470,10 @@ class ReferencedTable:
         single_column = self.pks[pk]
         if vals.values is None:  # null-valued foreign key.
             return success
-        if single_column and isinstance(vals.values, list):
-            # We allow list-valued columns as foreign key columns in case it's not a composite key.
-            # If a foreign key is list-valued, we check for a matching row for each of the values
-            # in the list.
-            refs = vals.values
-        else:
-            refs = [vals.values]
+        # We allow list-valued columns as foreign key columns in case it's not a composite key.
+        # If a foreign key is list-valued, we check for a matching row for each of the values
+        # in the list.
+        refs = vals.values if single_column and isinstance(vals.values, list) else [vals.values]
         for ref in refs:
             if not single_column and None in ref:  # pragma: no cover
                 # A composite key and one component of the fk is null?
@@ -1612,12 +1619,11 @@ class CSVW:
             content_type, links = utils.request_head(url)
             no_header = bool(re.search(r'header\s*=\s*absent', content_type))
             for link in links:
-                if link.params.get('rel') == 'describedby':
-                    if link.params.get('type') in [
-                            "application/csvm+json", "application/ld+json", "application/json"]:
-                        md = utils.get_json(Link(link.url).resolve(url))
-                        if describes(md, url):
-                            return md, no_header
+                if link.params.get('rel') == 'describedby' and link.params.get('type') in [
+                        "application/csvm+json", "application/ld+json", "application/json"]:
+                    md = utils.get_json(Link(link.url).resolve(url))
+                    if describes(md, url):
+                        return md, no_header
                 warnings.warn('Ignoring linked metadata because it does not reference the data')
 
             # §5.3 Default Locations and Site-wide Location Configuration
@@ -1640,14 +1646,10 @@ class CSVW:
             # §5.4 Embedded Metadata
             # https://w3c.github.io/csvw/syntax/#embedded-metadata
             # We only recognize column names read from the first row of a CSV file.
-        elif url:
+        elif url and pathlib.Path(str(url) + '-metadata.json').exists():
             # Default Locations for local files:
-            if pathlib.Path(str(url) + '-metadata.json').exists():
-                return utils.get_json(pathlib.Path(str(url) + '-metadata.json')), no_header
-        res = {
-            '@context': "http://www.w3.org/ns/csvw",
-            'url': url,
-        }
+            return utils.get_json(pathlib.Path(str(url) + '-metadata.json')), no_header
+        res = {'@context': "http://www.w3.org/ns/csvw", 'url': url}
         if not is_url(url or ''):
             # No metadata detected for a local CSV file. To make table reading work, we set the
             # directory as @base and the filename as url property of the description.

@@ -11,26 +11,31 @@ The original implementations were largely copied from
 
 .. seealso:: http://en.wikipedia.org/wiki/Delimiter-separated_values
 """
-import io
-import csv
 import codecs
-import shutil
-from typing import IO
+import collections
+import csv
+import functools
+import io
 import pathlib
+import shutil
 import tempfile
 import warnings
-import functools
-import collections
-from collections.abc import Iterable, Generator, Callable
+from collections.abc import Callable, Generator, Iterable
+from typing import IO
 
 from . import utils
 from .dsv_dialects import Dialect
 
 __all__ = [
+    'NamedTupleReader',
+    'UnicodeDictReader',
+    'UnicodeReader',
+    'UnicodeReaderWithLineNumber',
     'UnicodeWriter',
-    'UnicodeReader', 'UnicodeReaderWithLineNumber', 'UnicodeDictReader', 'NamedTupleReader',
+    'add_rows',
+    'filter_rows_as_dict',
     'iterrows',
-    'rewrite', 'add_rows', 'filter_rows_as_dict',
+    'rewrite',
 ]
 
 PathType = str | pathlib.Path
@@ -213,11 +218,11 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
     def __next__(self):
         row = self._next_row()
         if self.dialect:
-            while (row and self.dialect.commentPrefix and  # noqa: W504
+            while (row and self.dialect.commentPrefix and
                    row[0].startswith(self.dialect.commentPrefix)) or \
                     ((not row or set(row) == {''}) and self.dialect.skipBlankRows) or \
                     (self.lineno < self.dialect.skipRows):
-                if (row and self.dialect.commentPrefix and  # noqa: W504
+                if (row and self.dialect.commentPrefix and
                         row[0].startswith(self.dialect.commentPrefix)) or \
                         (row and self.lineno < self.dialect.skipRows):
                     self.comments.append((
@@ -402,12 +407,11 @@ def rewrite(fname: PathType, visitor: Callable[[int, list[str]], None | list[str
     with tempfile.NamedTemporaryFile(delete=False) as fp:
         tmp = pathlib.Path(fp.name)
 
-    with UnicodeReader(fname, **kw) as reader_:
-        with UnicodeWriter(tmp, **kw) as writer:
-            for i, row in enumerate(reader_):
-                row = visitor(i, row)
-                if row is not None:
-                    writer.writerow(row)
+    with UnicodeReader(fname, **kw) as reader_, UnicodeWriter(tmp, **kw) as writer:
+        for i, row in enumerate(reader_):
+            row = visitor(i, row)
+            if row is not None:
+                writer.writerow(row)
     shutil.move(tmp, fname)
 
 

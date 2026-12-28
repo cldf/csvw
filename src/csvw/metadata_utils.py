@@ -1,16 +1,16 @@
 """
 Helpers to model CSVW metadata as dataclasses.
 """
-import re
+import collections
 import copy
+import dataclasses
+import decimal
 import html
 import json
-import decimal
+import re
 import warnings
-import collections
 from collections.abc import Generator
-import dataclasses
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from language_tags import tags
 
@@ -19,8 +19,15 @@ from .utils import is_url, slug
 if TYPE_CHECKING:
     from csvw.metadata import TableGroup  # pragma: no cover
 
-__all__ = ['valid_common_property', 'valid_id_property', 'valid_context_property',
-           'DescriptionBase', 'dataclass_asdict', 'NAMESPACES', 'dialect_props']
+__all__ = [
+    'NAMESPACES',
+    'DescriptionBase',
+    'dataclass_asdict',
+    'dialect_props',
+    'valid_common_property',
+    'valid_context_property',
+    'valid_id_property',
+]
 
 NumberType = int | float | decimal.Decimal
 NAMESPACES = {
@@ -71,86 +78,19 @@ NAMESPACES = {
     "xhv": "http://www.w3.org/1999/xhtml/vocab#",
     "xml": "http://www.w3.org/XML/1998/namespace",
 }
-CSVW_TERMS = """Cell
-Column
-Datatype
-Dialect
-Direction
-ForeignKey
-JSON
-NumericFormat
-Row
-Schema
-Table
-TableGroup
-TableReference
-Transformation
-aboutUrl
-base
-columnReference
-columns
-commentPrefix
-datatype
-decimalChar
-default
-delimiter
-describes
-dialect
-doubleQuote
-encoding
-foreignKeys
-format
-groupChar
-header
-headerRowCount
-json
-lang
-length
-lineTerminators
-maxExclusive
-maxInclusive
-maxLength
-maximum
-minExclusive
-minInclusive
-minLength
-minimum
-name
-notes
-null
-ordered
-pattern
-primaryKey
-propertyUrl
-quoteChar
-reference
-referencedRows
-required
-resource
-row
-rowTitles
-rownum
-schemaReference
-scriptFormat
-separator
-skipBlankRows
-skipColumns
-skipInitialSpace
-skipRows
-source
-suppressOutput
-tableDirection
-tableSchema
-tables
-targetFormat
-textDirection
-titles
-transformations
-trim
-uriTemplate
-url
-valueUrl
-virtual""".split()
+CSVW_TERMS = [
+    "Cell", "Column", "Datatype", "Dialect", "Direction", "ForeignKey", "JSON", "NumericFormat",
+    "Row", "Schema", "Table", "TableGroup", "TableReference", "Transformation", "aboutUrl", "base",
+    "columnReference", "columns", "commentPrefix", "datatype", "decimalChar", "default",
+    "delimiter", "describes", "dialect", "doubleQuote", "encoding", "foreignKeys", "format",
+    "groupChar", "header", "headerRowCount", "json", "lang", "length", "lineTerminators",
+    "maxExclusive", "maxInclusive", "maxLength", "maximum", "minExclusive", "minInclusive",
+    "minLength", "minimum", "name", "notes", "null", "ordered", "pattern", "primaryKey",
+    "propertyUrl", "quoteChar", "reference", "referencedRows", "required", "resource", "row",
+    "rowTitles", "rownum", "schemaReference", "scriptFormat", "separator", "skipBlankRows",
+    "skipColumns", "skipInitialSpace", "skipRows", "source", "suppressOutput", "tableDirection",
+    "tableSchema", "tables", "targetFormat", "textDirection", "titles", "transformations", "trim",
+    "uriTemplate", "url", "valueUrl", "virtual"]
 
 
 def dataclass_asdict(obj, omit_defaults: bool = True, omit_private: bool = True) -> dict[str, Any]:
@@ -177,7 +117,7 @@ def valid_id_property(v: str) -> str | None:
     return v
 
 
-def valid_context_property(ctx: None | str | list) -> None | str | list:
+def valid_context_property(ctx: str | list | None) -> str | list | None:
     """
     Make sure the requirements for @context objects in CSVW are met.
     If not, warn or raise exceptions accordingly.
@@ -203,7 +143,7 @@ def valid_context_property(ctx: None | str | list) -> None | str | list:
     return ctx
 
 
-def valid_common_property(v):  # noqa: PLR0912,C901
+def valid_common_property(v: Any):  # noqa: C901
     """Validator for values of common properties."""
     if not isinstance(v, (dict, list)):
         # No JSON container types. We'll just assume all is good.
@@ -216,27 +156,25 @@ def valid_common_property(v):  # noqa: PLR0912,C901
         raise ValueError(
             "Aside from @value, @type, @language, and @id, the properties used on an object "
             "MUST NOT start with @.")
-    if '@value' in v:
-        if any((
-            len(v) > 2,  # noqa: PLR2004
-            set(v.keys()) not in [{'@value', '@language'}, {'@value', '@type'}],
-            not isinstance(v['@value'], (str, bool, int, float, decimal.Decimal))
-        )):
-            raise ValueError(
-                "If a @value property is used on an object, that object MUST NOT have any other "
-                "properties aside from either @type or @language, and MUST NOT have both @type and "
-                "@language as properties. The value of the @value property MUST be a string, "
-                "number, or boolean value.")
+    if '@value' in v and any((
+        len(v) > 2,  # noqa: PLR2004
+        set(v.keys()) not in [{'@value', '@language'}, {'@value', '@type'}],
+        not isinstance(v['@value'], (str, bool, int, float, decimal.Decimal))
+    )):
+        raise ValueError(
+            "If a @value property is used on an object, that object MUST NOT have any other "
+            "properties aside from either @type or @language, and MUST NOT have both @type and "
+            "@language as properties. The value of the @value property MUST be a string, "
+            "number, or boolean value.")
     if '@language' in v and '@value' not in v:
         raise ValueError(
             "A @language property MUST NOT be used on an object unless it also has a @value "
             "property.")
     if '@id' in v:
         v['@id'] = valid_id_property(v['@id'])
-    if '@language' in v:
-        if not (isinstance(v['@language'], str) and tags.check(v['@language'])):
-            warnings.warn('Invalid language tag')
-            del v['@language']
+    if ('@language' in v) and not (isinstance(v['@language'], str) and tags.check(v['@language'])):
+        warnings.warn('Invalid language tag')
+        del v['@language']
     if '@type' in v:
         vv = v['@type']
         if isinstance(vv, str):

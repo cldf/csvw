@@ -9,11 +9,11 @@ for the basic formatting parameters, CSVW recognizes a couple more, like `skipCo
     - `<https://docs.python.org/3/library/csv.html#dialects-and-formatting-parameters>`_
     - `<https://specs.frictionlessdata.io/csv-dialect/>`_
 """
-from typing import Literal
-import warnings
-import functools
 import dataclasses
+import functools
+import warnings
 from collections.abc import Callable
+from typing import Literal
 
 from . import utils
 from .metadata_utils import dataclass_asdict

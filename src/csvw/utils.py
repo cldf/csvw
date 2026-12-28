@@ -1,22 +1,24 @@
 """
 Misc
 """
-import re
+import collections
+import contextlib
+import dataclasses
+import importlib.metadata
 import json
-import string
 import keyword
 import logging
-import warnings
-import contextlib
-import collections
-from collections.abc import Callable
-import dataclasses
+import pathlib
+import re
+import string
 import unicodedata
 import urllib.request
+import warnings
+from collections.abc import Callable
 from typing import Any, Literal
-import importlib.metadata
 
 HTTP_REQUEST_TIMEOUT = 10
+PathType = str | pathlib.Path
 
 
 @dataclasses.dataclass
@@ -138,7 +140,7 @@ def json_open(filename, mode='r', encoding='utf-8'):
     return open(filename, mode, encoding=encoding)
 
 
-def get_json(fname) -> list | dict:
+def get_json(fname: PathType) -> list | dict:
     """Retrieve JSON content from a local file or remote URL."""
     fname = str(fname)
     if is_url(fname):

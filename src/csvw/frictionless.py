@@ -10,7 +10,7 @@ CSVW metadata to "raw" CSV tables.
 """
 import json
 import pathlib
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from csvw.metadata import TableGroup  # pragma: no cover
