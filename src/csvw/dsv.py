@@ -80,18 +80,6 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
                 self.kw['dialect'] = dialect
         self.encoding = normalize_encoding(self.encoding)
         self.escapechar = self.kw.get('escapechar')
-        if self.escapechar and self.kw.get('quoting') != csv.QUOTE_NONE:
-            # work around https://bugs.python.org/issue12178
-            # (csv.writer doesn't escape escapechar while csv.reader expects it)
-            def _escapedoubled(row,
-                               _type=str,
-                               _old=self.escapechar,
-                               _new=2 * self.escapechar):
-                return [s.replace(_old, _new) if isinstance(s, _type) else s for s in row]
-        else:
-            def _escapedoubled(row):
-                return row
-        self._escapedoubled = _escapedoubled
         self._close = False
         self._rows_written = 0
         self.writer = None
@@ -126,7 +114,7 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
 
     def writerow(self, row: Iterable[Union[str, None]]):
         """Write multiple rows."""
-        self.writer.writerow(self._escapedoubled(row))
+        self.writer.writerow(row)
         self._rows_written += 1
 
     def writerows(self, rows: Iterable[Union[tuple, list, dict]]):

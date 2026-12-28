@@ -1,4 +1,3 @@
-import sys
 import json
 import shutil
 import decimal
@@ -84,7 +83,6 @@ class TestDialect:
         t.write(items, fname=fpath)
         return fpath.read_text(encoding='utf-8'), list(t.iterdicts(fname=fpath))
 
-    @pytest.mark.xfail(sys.version_info >= (3, 10), reason="https://bugs.python.org/issue44861")
     def test_doubleQuote(self, tmp_path):
         fpath = tmp_path / 'test'
         t = csvw.Table.fromvalue({
@@ -105,19 +103,19 @@ class TestDialect:
         t.dialect.doubleQuote = False
         c, res = self._roundtrip(t, fpath, {"col1": "", "col2": value})
         assert r'\"a\\\\b\\c\\\"d' in c
-        assert res[0]['col2'] == value  # pragma: no cover
+        assert res[0]['col2'] == value
 
-        t.dialect.quoteChar = '*'  # pragma: no cover
-        c, res = self._roundtrip(t, fpath, {"col1": "", "col2": value})  # pragma: no cover
-        assert res[0]['col2'] == value  # pragma: no cover
+        t.dialect.quoteChar = '*'
+        c, res = self._roundtrip(t, fpath, {"col1": "", "col2": value})
+        assert res[0]['col2'] == value
 
-        t.dialect.doubleQuote = True  # pragma: no cover
-        c, res = self._roundtrip(t, fpath, {"col1": "", "col2": value})  # pragma: no cover
-        assert res[0]['col2'] == value  # pragma: no cover
+        t.dialect.doubleQuote = True
+        c, res = self._roundtrip(t, fpath, {"col1": "", "col2": value})
+        assert res[0]['col2'] == value
 
-        value = value.replace('"', '*')  # pragma: no cover
-        c, res = self._roundtrip(t, fpath, {"col1": "", "col2": value})  # pragma: no cover
-        assert res[0]['col2'] == value  # pragma: no cover
+        value = value.replace('"', '*')
+        c, res = self._roundtrip(t, fpath, {"col1": "", "col2": value})
+        assert res[0]['col2'] == value
 
     @pytest.mark.xfail(reason='commentPrefix is checked only after csv.reader has parsed the line')
     def test_commentPrefix(self, tmp_path):

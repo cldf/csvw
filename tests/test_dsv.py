@@ -1,6 +1,5 @@
 import io
 import csv
-import sys
 import shutil
 import pathlib
 from collections import OrderedDict
@@ -75,21 +74,7 @@ def test_UnicodeWriter(tmp_path, row, expected):
 
 @pytest.mark.parametrize(
     'quoting',
-    [
-        pytest.param(
-            csv.QUOTE_ALL,
-            marks=pytest.mark.xfail(
-                sys.version_info >= (3, 10), reason="https://bugs.python.org/issue44861")),
-        pytest.param(
-            csv.QUOTE_MINIMAL,
-            marks=pytest.mark.xfail(
-                sys.version_info >= (3, 10), reason="https://bugs.python.org/issue44861")),
-        pytest.param(
-            csv.QUOTE_NONNUMERIC,
-            marks=pytest.mark.xfail(
-                sys.version_info >= (3, 10), reason="https://bugs.python.org/issue44861")),
-        csv.QUOTE_NONE,
-    ],
+    [csv.QUOTE_ALL, csv.QUOTE_MINIMAL, csv.QUOTE_NONNUMERIC, csv.QUOTE_NONE],
     ids=QUOTING)
 def test_roundtrip_escapechar(tmp_path, quoting, escapechar='\\', row=['\\spam', 'eggs']):
     filename = tmp_path / 'spam.csv'
