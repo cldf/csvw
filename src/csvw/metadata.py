@@ -265,7 +265,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
                 'Applications MUST raise an error if minimum, minInclusive, maximum, '
                 'maxInclusive, minExclusive, or maxExclusive are specified and the base '
                 'datatype is not a numeric, date/time, or duration type.',
-                *[getattr(self, at) for at in
+                *[getattr(self, at) is not None for at in
                     'minimum maximum minExclusive maxExclusive minInclusive maxInclusive'.split()])
 
         if not isinstance(
@@ -275,20 +275,23 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
                 'Applications MUST raise an error if length, maxLength, or minLength are '
                 'specified and the base datatype is not string or one of its subtypes, or a '
                 'binary type.',
-                self.length, self.minLength, self.maxLength)
+                self.length is not None, self.minLength is not None, self.maxLength is not None)
+
+        def both(a, b):
+            return a is not None and b is not None
 
         error_if(
             'Applications MUST raise an error if both minInclusive and minExclusive are '
             'specified, or if both maxInclusive and maxExclusive are specified.',
-            self.minInclusive and self.minExclusive,
-            self.maxInclusive and self.maxExclusive,
+            both(self.minInclusive, self.minExclusive),
+            both(self.maxInclusive, self.maxExclusive),
         )
         error_if(
             'Limits overlap',
-            self.minInclusive and self.maxExclusive and self.maxExclusive <= self.minInclusive,
-            self.minInclusive and self.maxInclusive and self.maxInclusive < self.minInclusive,
-            self.minExclusive and self.maxExclusive and self.maxExclusive <= self.minExclusive,
-            self.minExclusive and self.maxInclusive and self.maxInclusive <= self.minExclusive,
+            both(self.minInclusive, self.maxExclusive) and self.maxExclusive <= self.minInclusive,
+            both(self.minInclusive, self.maxInclusive) and self.maxInclusive < self.minInclusive,
+            both(self.minExclusive, self.maxExclusive) and self.maxExclusive <= self.minExclusive,
+            both(self.minExclusive, self.maxInclusive) and self.maxInclusive <= self.minExclusive,
         )
 
         if 'id' in self.at_props and any(
