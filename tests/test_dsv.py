@@ -193,6 +193,13 @@ def test_iterrows_quote_comment(dialect, lines, expected):
     assert list(iterrows(lines, dialect=dialect)) == expected
 
 
+def test_skiprows_counts_csv_records_not_physical_lines():
+    source = io.StringIO('"export\nmetadata"\nsecond note\nplace,value\nA,2\n')
+    with UnicodeReaderWithLineNumber(source, dialect=Dialect(skipRows=2)) as rows:
+        assert list(rows) == [(4, ['place', 'value']), (5, ['A', '2'])]
+        assert rows.comments == [(1, 'export\nmetadata'), (2, 'second note')]
+
+
 def test_UnicodeDictReader_duplicate_columns():
     with pytest.warns(UserWarning, match='uplicate'):
         with UnicodeDictReader(['a,a,b', '1,2,3']) as r:

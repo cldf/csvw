@@ -180,6 +180,7 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
         self.newline = kw.pop('lineterminator', None)
         self.dialect = dialect if isinstance(dialect, Dialect) else None
         self.lineno = None
+        self._rows_read = 0
         self.reader = None
         if self.dialect:
             self.encoding = self.dialect.python_encoding
@@ -218,6 +219,7 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
             self.f = lines
         self.reader = csv.reader(self.f, **self.kw)
         self.lineno = -1
+        self._rows_read = 0
         return self
 
     def _next_row(self):
@@ -225,6 +227,7 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
         row = [
             s if isinstance(s, str) else s.decode(self._reader_encoding)
             for s in next(self.reader)]
+        self._rows_read += 1
         # With newline='', quoted fields retain CR, LF and CRLF verbatim.
         self.lineno += sum(
             s.count('\n') + s.count('\r') - s.count('\r\n') for s in row)
@@ -236,10 +239,10 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
             while (row and self.dialect.commentPrefix and  # noqa: W504
                    row[0].startswith(self.dialect.commentPrefix)) or \
                     ((not row or set(row) == {''}) and self.dialect.skipBlankRows) or \
-                    (self.lineno < self.dialect.skipRows):
+                    (self._rows_read <= self.dialect.skipRows):
                 if (row and self.dialect.commentPrefix and  # noqa: W504
                         row[0].startswith(self.dialect.commentPrefix)) or \
-                        (row and self.lineno < self.dialect.skipRows):
+                        (row and self._rows_read <= self.dialect.skipRows):
                     self.comments.append((
                         self.lineno,
                         self.dialect.delimiter.join(row).lstrip(self.dialect.commentPrefix).strip(),
