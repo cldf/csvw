@@ -284,6 +284,25 @@ def test_datetime_format_without_default_locale(monkeypatch):
     assert t.formatted(t.parse('11:11:11')) == '11:11:11'
 
 
+@pytest.mark.parametrize(
+    'fmt,value,minutes',
+    [
+        ('yyyy-MM-ddXXX', '2024-03-01+05:30', 330),
+        ('yyyy-MM-ddXXX', '2024-03-01Z', 0),
+        ('d.M.yyyy xxx', '1.3.2024 -08:00', -480),
+        ('yyyy-MM-ddxx', '2024-03-01+0530', 330),
+        ('yyyy-MM-ddX', '2024-03-01-08', -480),
+        ('yyyyMMddx', '20240301+0530', 330),
+    ]
+)
+def test_date_with_timezone(fmt, value, minutes):
+    datatype = Datatype.fromvalue({'base': 'date', 'format': fmt})
+    date = datatype.read(value)
+    assert date.replace(tzinfo=None) == datetime.datetime(2024, 3, 1)
+    assert date.utcoffset() == datetime.timedelta(minutes=minutes)
+    assert datatype.formatted(date) == value
+
+
 def test_date():
     with pytest.warns(UserWarning):
         Datatype.fromvalue({'base': 'date', 'format': '2012+12+12'})

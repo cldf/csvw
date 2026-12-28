@@ -251,7 +251,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
         self._set_constraints()
         self._validate_constraints()
 
-    def _validate_constraints(self):
+    def _validate_constraints(self):  # noqa: C901
         def error_if(msg, *conditions):
             if any(conditions):
                 raise ValueError(msg)
@@ -278,7 +278,8 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
                 'maxInclusive, minExclusive, or maxExclusive are specified and the base '
                 'datatype is not a numeric, date/time, or duration type.',
                 *[getattr(self, at) is not None for at in
-                    'minimum maximum minExclusive maxExclusive minInclusive maxInclusive'.split()])
+                    ['minimum', 'maximum',
+                     'minExclusive', 'maxExclusive', 'minInclusive', 'maxInclusive']])
 
         if not isinstance(
                 self.basetype(),
