@@ -388,6 +388,20 @@ def iterrows(
 reader = iterrows
 
 
+@contextlib.contextmanager
+def _replacement_writer(fname: pathlib.Path, **kw):
+    """Replace the destination only after the reader and writer have closed."""
+    with tempfile.NamedTemporaryFile(delete=False) as fp:
+        tmp = pathlib.Path(fp.name)
+
+    try:
+        with UnicodeWriter(tmp, **kw) as writer:
+            yield writer
+        shutil.move(tmp, fname)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def rewrite(fname: PathType, visitor: Callable[[int, list[str]], list[str] | None], **kw):
     """Utility function to rewrite rows in dsv files.
 
@@ -398,32 +412,24 @@ def rewrite(fname: PathType, visitor: Callable[[int, list[str]], list[str] | Non
     """
     fname = pathlib.Path(fname)
     assert fname.is_file()
-    with tempfile.NamedTemporaryFile(delete=False) as fp:
-        tmp = pathlib.Path(fp.name)
-
-    with UnicodeReader(fname, **kw) as reader_, UnicodeWriter(tmp, **kw) as writer:
+    with _replacement_writer(fname, **kw) as writer, UnicodeReader(fname, **kw) as reader_:
         for i, row in enumerate(reader_):
             row = visitor(i, row)
             if row is not None:
                 writer.writerow(row)
-    shutil.move(tmp, fname)
 
 
 def add_rows(fname: PathType, *rows: list[str]):
     """
     Add rows to a CSV file.
     """
-    with tempfile.NamedTemporaryFile(delete=False) as fp:
-        tmp = pathlib.Path(fp.name)
-
     fname = pathlib.Path(fname)
-    with UnicodeWriter(tmp) as writer:
+    with _replacement_writer(fname) as writer:
         if fname.exists():
             with UnicodeReader(fname) as reader_:
                 for row in reader_:
                     writer.writerow(row)
         writer.writerows(rows)
-    shutil.move(tmp, fname)
 
 
 def filter_rows_as_dict(fname: PathType, filter_: Callable[[dict], bool], **kw) -> int:

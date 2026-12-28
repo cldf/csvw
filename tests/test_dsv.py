@@ -2,6 +2,7 @@ import io
 import csv
 import shutil
 import pathlib
+import tempfile
 from collections import OrderedDict
 
 import pytest
@@ -103,6 +104,29 @@ def test_iterrows_with_bom(tmp_path):
     filepath.write_text('\ufeffcol1,col2\nval1,val2', encoding='utf8')
     rows = list(iterrows(filepath))
     assert rows[0] == ['col1', 'col2']
+
+
+@pytest.mark.parametrize('operation', ['rewrite', 'add_rows'])
+def test_failed_write_removes_temporary_file(tmp_path, monkeypatch, operation):
+    monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
+    filename = tmp_path / 'data.csv'
+    original = b'a,b\r\n1,2\r\n'
+    filename.write_bytes(original)
+
+    def visit(i, row):
+        if i:
+            raise ValueError('invalid row')
+        return row
+
+    if operation == 'rewrite':
+        with pytest.raises(ValueError, match='invalid row'):
+            rewrite(filename, visit)
+    else:
+        with pytest.raises(csv.Error):
+            add_rows(filename, None)
+
+    assert filename.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [filename]
 
 
 def test_rewrite(tmp_path, tsvname=str(TESTDIR / 'tsv.txt'), csvname=str(TESTDIR / 'csv.txt')):
