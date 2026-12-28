@@ -31,6 +31,7 @@ from csvw.datatypes import NumberPattern
         ({'base': 'time', 'format': 'HH:mm X'}, '23:05 +0430', None, True),
         ('time', '11:11:11', None, True),
         ('binary', 'aGVsbG8gd29ybGQ=', b'hello world', True),
+        ('base64Binary', 'aGVs \tbG8g\r\nd29ybGQ=', b'hello world', False),
         ('hexBinary', 'ABCDEF12', None, True),
         ({'base': 'decimal', 'format': '#,##0.##'}, '1,234.57', None, True),
         ({'base': 'decimal', 'format': {'pattern': '#,##0.##', 'groupChar': ' '}}, '1 234.57', None, True),
@@ -205,6 +206,8 @@ def test_invalid_spec(spec):
         ({'base': 'string', 'length': 5, '@id': 'x', 'dc:type': ''}, 'abc'),
         ({'base': 'binary'}, 'sp\u00e4m'),
         ({'base': 'binary'}, 'aGVsbG8gd29ybGQ'),
+        ({'base': 'binary'}, 'YW!Jj'),
+        ({'base': 'base64Binary'}, 'YQ==Yg=='),
         ({'base': 'hexBinary'}, 'sp\u00e4m'),
         ({'base': 'hexBinary'}, 'spam'),
     ]
