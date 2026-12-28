@@ -26,14 +26,14 @@ SQLite support has the following limitations:
   not enforced by the database.
 """
 import json
-from typing import Optional, Union, Protocol, Callable, Any
+from typing import Protocol, Any, Self
 import decimal
 import pathlib
 import sqlite3
 import functools
 import contextlib
 import collections
-from collections.abc import Sequence, Iterator
+from collections.abc import Sequence, Iterator, Callable
 import dataclasses
 
 import csvw
@@ -64,7 +64,7 @@ TYPE_MAP = {
 
 
 class SchemaTranslator(Protocol):  # pylint: disable=R0903,C0115
-    def __call__(self, table: str, column: Optional[str] = None) -> str:
+    def __call__(self, table: str, column: str | None = None) -> str:
         ...  # pragma: no cover
 
 
@@ -83,7 +83,7 @@ def insert(db: sqlite3.Connection,
            table: str,
            keys: Sequence[str],
            *rows: list,
-           single: Optional[bool] = False):
+           single: bool = False):
     """
     Insert a sequence of rows into a table.
 
@@ -125,10 +125,10 @@ class ColSpec:
     """
     name: str
     csvw_type: str = 'string'
-    separator: str = None
-    db_type: DBType = None
+    separator: str | None = None
+    db_type: DBType | None = None
     required: bool = False
-    csvw: Datatype = None
+    csvw: Datatype | None = None
 
     def __post_init__(self):
         self.csvw_type = self.csvw_type or 'string'
@@ -140,7 +140,7 @@ class ColSpec:
         if self.separator and self.db_type != 'TEXT':
             self.db_type = DBType('TEXT', self.db_type.convert, self.db_type.read)
 
-    def check(self, translate: ColumnTranslator) -> Optional[str]:
+    def check(self, translate: ColumnTranslator) -> str | None:  # noqa: C901
         """
         We try to convert as many data constraints as possible into SQLite CHECK constraints.
 
@@ -152,10 +152,7 @@ class ColSpec:
         c, cname = self.csvw, translate(self.name)
         constraints = []
         if (c.minimum is not None) or (c.maximum is not None):
-            func = {
-                'date': 'date',
-                'datetime': 'datetime',
-            }.get(self.csvw_type)
+            func = {'date': 'date', 'datetime': 'datetime'}.get(self.csvw_type)
             if c.minimum is not None:
                 if func:
                     constraints.append(f"{func}(`{cname}`) >= {func}('{c.minimum}')")
@@ -199,15 +196,13 @@ class TableSpec:
     """
     name: str
     columns: list[ColSpec] = dataclasses.field(default_factory=list)
-    foreign_keys: list = dataclasses.field(default_factory=list)
-    many_to_many: collections.OrderedDict = dataclasses.field(
+    foreign_keys: list[tuple] = dataclasses.field(default_factory=list)
+    many_to_many: collections.OrderedDict[str, 'TableSpec'] = dataclasses.field(
         default_factory=collections.OrderedDict)
-    primary_key: Optional[list[str]] = None
+    primary_key: list[str] | None = None
 
     @classmethod
-    def from_table_metadata(cls,
-                            table: csvw.Table,
-                            drop_self_referential_fks: Optional[bool] = True) -> 'TableSpec':
+    def from_table_metadata(cls, table: csvw.Table, drop_self_referential_fks: bool = True) -> Self:
         """
         Create a `TableSpec` from the schema description of a `csvw.metadata.Table`.
 
@@ -255,7 +250,7 @@ class TableSpec:
         return spec
 
     @classmethod
-    def association_table(cls, atable, apk, btable, bpk) -> 'TableSpec':
+    def association_table(cls, atable: str, apk: str, btable: str, bpk: str) -> Self:
         """
         List-valued foreignKeys are supported as follows: For each pair of tables related through a
         list-valued foreign key, an association table is created. To make it possible to distinguish
@@ -300,8 +295,7 @@ class TableSpec:
             f"CREATE TABLE IF NOT EXISTS `{translate(self.name)}` (", f"{clauses}", ")"])
 
 
-def schema(tg: csvw.TableGroup,
-           drop_self_referential_fks: Optional[bool] = True) -> list[TableSpec]:
+def schema(tg: csvw.TableGroup, drop_self_referential_fks: bool = True) -> list[TableSpec]:
     """
     Convert the table and column descriptions of a `TableGroup` into specifications for the
     DB schema.
@@ -361,11 +355,11 @@ class Database:
     def __init__(
             self,
             tg: TableGroup,
-            fname: Optional[Union[pathlib.Path, str]] = None,
-            translate: Optional[SchemaTranslator] = None,
-            drop_self_referential_fks: Optional[bool] = True,
+            fname: pathlib.Path | str | None = None,
+            translate: SchemaTranslator | None = None,
+            drop_self_referential_fks: bool = True,
     ):
-        self.translate = translate or Database.name_translator
+        self.translate: SchemaTranslator = translate or Database.name_translator
         self.fname = pathlib.Path(fname) if fname else None
         self.init_schema(tg, drop_self_referential_fks=drop_self_referential_fks)
         self._connection = None  # For in-memory dbs we need to keep the connection!
@@ -381,7 +375,7 @@ class Database:
         return {t.name: t for t in self.tables}
 
     @staticmethod
-    def name_translator(table: str, column: Optional[str] = None) -> str:
+    def name_translator(table: str, column: str | None = None) -> str:
         """
         A callable with this signature can be passed into DB creation to control the names
         of the schema objects.
@@ -393,7 +387,7 @@ class Database:
         # By default, no translation is done:
         return column or table
 
-    def connection(self) -> Union[sqlite3.Connection, contextlib.closing]:
+    def connection(self) -> sqlite3.Connection | contextlib.closing:
         """DB connection to be used as context manager."""
         if self.fname:
             return contextlib.closing(sqlite3.connect(str(self.fname)))
@@ -401,13 +395,18 @@ class Database:
             self._connection = sqlite3.connect(':memory:')
         return self._connection
 
-    def _qt(self, tname: str, cname: Optional[str] = None) -> str:
+    def _qt(self, tname: str, cname: str | None = None) -> str:
         """Translate and then quote a db schema object."""
         if cname:
             return quoted(self.translate(tname, cname))
         return quoted(self.translate(tname))
 
-    def select_many_to_many(self, db, table, context) -> dict[str, Union[tuple[str, str], str]]:
+    def select_many_to_many(
+            self,
+            db: sqlite3.Connection,
+            table: TableSpec,
+            context: str | None,
+    ) -> dict[str, tuple[str, str] | str]:
         """Select data from an association table, grouped by first foreign key."""
         qt = functools.partial(self._qt, table.name)
         if context is not None:
@@ -424,7 +423,7 @@ class Database:
             references[key].append((value, ctx) if context is None else value)
         return dict(references)
 
-    def separator(self, tname: str, cname: str) -> Optional[str]:
+    def separator(self, tname: str, cname: str) -> str | None:
         """
         :return: separator for the column specified by db schema names `tname` and `cname`.
         """
@@ -435,7 +434,7 @@ class Database:
                         return col.separator
         return None  # pragma: no cover
 
-    def split_value(self, tname: str, cname: str, value) -> Union[list[str], str, None]:
+    def split_value(self, tname: str, cname: str, value) -> list[str] | str | None:
         """Split a value if a separator is defined for the column."""
         sep = self.separator(tname, cname)
         return (value or '').split(sep) if sep else value

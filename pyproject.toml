@@ -1,3 +1,117 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=81.0"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "csvw"
+version = "4.2.1.dev0"
+description = "Python library to work with CSVW described tabular data."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Robert Forkel", email = "dlce.rdm@eva.mpg.de"}
+]
+keywords = ["csv", "w3c", "tabular-data"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+dependencies = [
+    "isodate",
+    "python-dateutil",
+    # Pin until fix for 2.0.0 is released (https://pypi.org/project/rfc3986/#history):
+    "rfc3986<2",
+    "uritemplate>=3.0.0",
+    "babel",
+    "language-tags",
+    "rdflib",
+    "termcolor",
+    "jsonschema",
+]
+
+[project.urls]
+Homepage = "https://github.com/cldf/csvw"
+
+[project.optional-dependencies]
+dev = [
+    "ruff",
+    "wheel",
+    "build",
+    "twine",
+]
+test = [
+    "frictionless",
+    "pytest>=5",
+    "pytest-mock",
+    "pytest-cov",
+    "coverage>=4.2",
+]
+docs = [
+    "Sphinx<7",
+    "docutils",
+    "sphinx-rtd-theme",
+    "repoze.sphinx.autointerface",
+]
+
+[project.scripts]
+csvwdescribe = "csvw.__main__:csvwdescribe"
+csvw2json = "csvw.__main__:csvw2json"
+csvw2datasette = "csvw.__main__:csvw2datasette"
+csvwvalidate = "csvw.__main__:csvwvalidate"
+csvw2sqlite = "csvw.__main__:csvw2sqlite"
+csvw2markdown = "csvw.__main__:csvw2markdown"
+
+[tool.setuptools]
+zip-safe = false
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+exclude = [".tox"]
+
+[tool.ruff.lint]
+# E/F match default Flake8; D enables pydocstyle checks (since you ignored specific D rules)
+select = ["UP", "N", "C90", "PL", "E", "F"]
+ignore = [
+    "PLW2901",
+]
+
+[tool.pytest.ini_options]
+minversion = "5.0"
+testpaths = ["tests"]
+addopts = [
+    "--cov",
+]
+markers = ["conformance: CSVW conformance test, requires internet"]
+
+[tool.coverage.run]
+source = [
+    "csvw",
+    "tests",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.tox]
+requires = ["tox>=4.19"]
+env_list = ["py311", "py312", "py313", "py314", "py315"]
+skip_missing_interpreters = true
+
+[tool.tox.env_run_base]
+extras = ["test"]
+commands = [["pytest", { replace = "posargs", default = [], extend = true }]]

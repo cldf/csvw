@@ -9,10 +9,11 @@ for the basic formatting parameters, CSVW recognizes a couple more, like `skipCo
     - `<https://docs.python.org/3/library/csv.html#dialects-and-formatting-parameters>`_
     - `<https://specs.frictionlessdata.io/csv-dialect/>`_
 """
-from typing import Callable, Literal
+from typing import Literal
 import warnings
 import functools
 import dataclasses
+from collections.abc import Callable
 
 from . import utils
 from .metadata_utils import dataclass_asdict
@@ -44,18 +45,18 @@ class Dialect:  # pylint: disable=too-many-instance-attributes
     """
 
     encoding: str = 'utf-8'
-    lineTerminators: list[str] = dataclasses.field(  # pylint: disable=invalid-name
+    lineTerminators: list[str] = dataclasses.field(  # noqa: N815
         default_factory=lambda: ['\r\n', '\n'])
-    quoteChar: str = '"'  # pylint: disable=invalid-name
-    doubleQuote: bool = True  # pylint: disable=invalid-name
-    skipRows: int = 0  # pylint: disable=invalid-name
-    commentPrefix: str = '#'  # pylint: disable=invalid-name
+    quoteChar: str = '"'  # noqa: N815
+    doubleQuote: bool = True  # noqa: N815
+    skipRows: int = 0  # noqa: N815
+    commentPrefix: str | None = '#'  # noqa: N815
     header: bool = True
-    headerRowCount: int = 1  # pylint: disable=invalid-name
+    headerRowCount: int = 1  # noqa: N815
     delimiter: str = ','
-    skipColumns: int = 0  # pylint: disable=invalid-name
-    skipBlankRows: bool = False  # pylint: disable=invalid-name
-    skipInitialSpace: bool = False  # pylint: disable=invalid-name
+    skipColumns: int = 0  # noqa: N815
+    skipBlankRows: bool = False  # noqa: N815
+    skipInitialSpace: bool = False  # noqa: N815
     trim: Literal['true', 'false', 'start', 'end'] = 'false'
 
     def __post_init__(self):

@@ -10,7 +10,7 @@ import warnings
 import collections
 from collections.abc import Generator
 import dataclasses
-from typing import Any, Optional, Union, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 from language_tags import tags
 
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 __all__ = ['valid_common_property', 'valid_id_property', 'valid_context_property',
            'DescriptionBase', 'dataclass_asdict', 'NAMESPACES', 'dialect_props']
 
-NumberType = Union[int, float, decimal.Decimal]
+NumberType = int | float | decimal.Decimal
 NAMESPACES = {
     'csvw': 'http://www.w3.org/ns/csvw#',
     'rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
@@ -167,7 +167,7 @@ def dataclass_asdict(obj, omit_defaults: bool = True, omit_private: bool = True)
     return res
 
 
-def valid_id_property(v: str) -> Optional[str]:
+def valid_id_property(v: str) -> str | None:
     """Validator for the @id property."""
     if not isinstance(v, str):
         warnings.warn('Inconsistent link property')
@@ -177,7 +177,7 @@ def valid_id_property(v: str) -> Optional[str]:
     return v
 
 
-def valid_context_property(ctx: Union[None, str, list]) -> Union[None, str, list]:
+def valid_context_property(ctx: None | str | list) -> None | str | list:
     """
     Make sure the requirements for @context objects in CSVW are met.
     If not, warn or raise exceptions accordingly.
@@ -203,7 +203,7 @@ def valid_context_property(ctx: Union[None, str, list]) -> Union[None, str, list
     return ctx
 
 
-def valid_common_property(v):  # pylint: disable=too-many-branches
+def valid_common_property(v):  # noqa: PLR0912,C901
     """Validator for values of common properties."""
     if not isinstance(v, (dict, list)):
         # No JSON container types. We'll just assume all is good.
@@ -218,7 +218,7 @@ def valid_common_property(v):  # pylint: disable=too-many-branches
             "MUST NOT start with @.")
     if '@value' in v:
         if any((
-            len(v) > 2,
+            len(v) > 2,  # noqa: PLR2004
             set(v.keys()) not in [{'@value', '@language'}, {'@value', '@type'}],
             not isinstance(v['@value'], (str, bool, int, float, decimal.Decimal))
         )):
@@ -269,11 +269,7 @@ class DescriptionBase:
 
     @classmethod
     def partition_properties(
-            cls,
-            d: Union[dict, Any],
-            type_name: Optional[str] = None,
-            strict: bool = True
-    ) -> Union[dict, None]:
+            cls, d: dict | Any, type_name: str | None = None, strict: bool = True) -> dict | None:
         """
         Partitions properties in d into `common_props`, `at_props` and the remaining.
         """
@@ -291,11 +287,10 @@ class DescriptionBase:
                 a[k[1:]] = v
             elif ':' in k:
                 c[k] = valid_common_property(v)
+            elif strict and (k not in fields):
+                warnings.warn(f'Invalid property {k} for {type_name}')
             else:
-                if strict and (k not in fields):
-                    warnings.warn(f'Invalid property {k} for {type_name}')
-                else:
-                    dd[k] = v
+                dd[k] = v
         return dict(common_props=c, at_props=a, **dd)  # pylint: disable=R1735
 
     @classmethod
@@ -346,7 +341,7 @@ def dialect_props(d: dict[str, Any]) -> dict:
     return partitioned
 
 
-def qname2url(qname: str) -> Optional[str]:
+def qname2url(qname: str) -> str | None:
     """Turn a qname into an http URL by replacing the prefix with the associated URL."""
     for prefix, uri in NAMESPACES.items():
         if qname.startswith(prefix + ':'):
@@ -399,7 +394,7 @@ def _htmlify(obj, key=None):
 
 
 def _properties(props):
-    def _img(img: Union[str, dict]):
+    def _img(img: str | dict):
         if isinstance(img, str):  # pragma: no cover
             img = {'https://schema.org/contentUrl': img}
         return (f"![{img.get('https://schema.org/caption') or ''}]"

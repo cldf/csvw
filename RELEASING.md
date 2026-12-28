@@ -15,14 +15,9 @@ data = CSVW('https://raw.githubusercontent.com/cldf/csvw/master/tests/fixtures/t
 print(json.dumps(data.to_json(minimal=True), indent=4))
 ```
 
-- Make sure flake8 passes:
-```shell
-flake8 src
-```
-
-- Make sure pylint passes with a score of 10:
-```shell
-pylint src/csvw
+- Make sure ruff passes:
+```shell 
+ruff check src
 ```
 
 - Make sure docs can be created:
@@ -33,8 +28,7 @@ cd ..
 ```
 
 - Update the version number, by removing the trailing `.dev0` in:
-  - `setup.cfg`
-  - `src/csvw/__init__.py`
+  - `pyproject.toml`
   - `docs/conf.py`
 
 - Edit `CHANGES`
@@ -63,8 +57,7 @@ git push --tags
 ```
 
 - Increment version number and append `.dev0` to the version number for the new development cycle:
-  - `src/csvw/__init__.py`
-  - `setup.cfg`
+  - `pyproject.toml`
   - `docs/conf.py`
 
 - Commit/push the version change:

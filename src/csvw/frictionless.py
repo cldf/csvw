@@ -37,7 +37,7 @@ def _convert_numeric_datatype(spec):
     return datatype
 
 
-def _convert_datatype(spec):  # pylint: disable=too-many-return-statements
+def _convert_datatype(spec):  # noqa: PLR0911
     typemap = {
         'year': 'gYear',
         'yearmonth': 'gYearMonth',
@@ -88,7 +88,7 @@ def convert_column_spec(spec: dict[str, Any]) -> dict[str, Any]:
     return res
 
 
-def convert_foreignKey(  # pylint: disable=C0103
+def convert_foreignKey(  # noqa: N802
         rsc_name: str, fk: dict, resource_map: dict) -> dict[str, Any]:
     """
     https://specs.frictionlessdata.io/table-schema/#foreign-keys

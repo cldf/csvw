@@ -31,7 +31,7 @@ def test_urlopen():
         with utils.urlopen('https://httpbin.org/delay/2', timeout=0.01) as res:
             assert res.status in (404, 201)  # pragma: no cover
     except urllib.error.URLError as e:
-        assert ('timed out' in str(e)) or ('failure in name resolution' in str(e))
+        assert ('timed out' in str(e)) or ('failure in name resolution' in str(e)) or ('is unreachable' in str(e))
 
 
 def test_request_get(mocker):

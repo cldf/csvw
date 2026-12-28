@@ -1,6 +1,14 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+- Drop py3.10 compat.
+- Switch to pyproject.toml.
+- Switch to ruff for linting.
+- Removed "dunder"-metadata from `csvw.__init__.py`.
+
 
 Version 4.2.0
 -------------

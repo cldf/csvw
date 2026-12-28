@@ -13,7 +13,7 @@ import json
 import shutil
 import decimal
 import pathlib
-from typing import Optional, Union, Any, Literal, TypeVar
+from typing import Any, Literal, TypeVar, Self
 import zipfile
 import datetime
 import operator
@@ -38,6 +38,7 @@ from .metadata_utils import DescriptionBase, dataclass_asdict, NAMESPACES, diale
     valid_context_property
 
 DEFAULT = object()
+HTTP_OK = 200
 
 __all__ = [
     'TableGroup', 'Table', 'Column', 'ForeignKey', 'Link', 'NaturalLanguage', 'Datatype',
@@ -46,8 +47,7 @@ __all__ = [
 
 is_url = utils.is_url
 
-OrderedType = Union[
-    int, float, decimal.Decimal, datetime.date, datetime.datetime, datetime.timedelta]
+OrderedType = int | float | decimal.Decimal | datetime.date | datetime.datetime | datetime.timedelta
 ColRefType = tuple[str]
 RowType = collections.OrderedDict[str, Any]
 T = TypeVar('T')
@@ -81,10 +81,10 @@ class Dialect(BaseDialect):
     So, in order to pass the number formatting tests, with column names like `##.#`, we chose
     the second reading - i.e. by default no rows are treated as comments.
     """
-    commentPrefix: str = None
+    commentPrefix: str | None = None  # noqa: N815
 
 
-class URITemplate(uritemplate.URITemplate):
+class URITemplate(uritemplate.URITemplate):  # noqa: PLW1641
     """URITemplate properties support expansion, given suitable context."""
     def __eq__(self, other):
         if isinstance(other, str):
@@ -106,25 +106,25 @@ def convert_uri_template(v):  # pylint: disable=C0116
     return URITemplate(v)
 
 
-class Link:
+class Link:  # noqa: PLW1641
     """
 
     .. seealso:: http://w3c.github.io/csvw/metadata/#link-properties
     """
 
-    def __init__(self, string: Union[str, pathlib.Path]):
+    def __init__(self, string: str | pathlib.Path):
         if not isinstance(string, (str, pathlib.Path)):
             raise ValueError('Invalid value for link property')
         self.string = string
 
     @classmethod
-    def from_value(cls, v: Union['Link', str, pathlib.Path]):  # pylint: disable=C0116
+    def from_value(cls, v: Self | str | pathlib.Path) -> Self:  # pylint: disable=C0116
         if isinstance(v, Link):
             return v  # pragma: no cover
         return cls(v)
 
-    def __str__(self):
-        return self.string
+    def __str__(self) -> str:
+        return str(self.string)
 
     def asdict(self, **_):
         """Not really a dict, but at least a JSON-serializable datatype."""
@@ -157,8 +157,7 @@ class NaturalLanguage(collections.OrderedDict):
     .. seealso:: http://w3c.github.io/csvw/metadata/#natural-language-properties
     """
     def __init__(
-            self,
-            value: Union[str, list[str], tuple[str], dict[str, Union[str, list[str], tuple[str]]]]):
+            self, value: str | list[str] | tuple[str] | dict[str, str | list[str] | tuple[str]]):
         super().__init__()
         self.value = value
         if isinstance(self.value, str):
@@ -194,7 +193,7 @@ class NaturalLanguage(collections.OrderedDict):
             ('und' if k is None else k, v[0] if len(v) == 1 else v)
             for k, v in self.items())
 
-    def add(self, string: str, lang: Optional[str] = None) -> None:
+    def add(self, string: str, lang: str | None = None) -> None:
         """Add a string for a language."""
         if lang not in self:
             self[lang] = []
@@ -203,7 +202,7 @@ class NaturalLanguage(collections.OrderedDict):
     def __str__(self) -> str:
         return self.getfirst() or next(iter(self.values()))[0]
 
-    def getfirst(self, lang: Optional[str] = None) -> Optional[str]:
+    def getfirst(self, lang: str | None = None) -> str | None:
         """Return the first string specified for the given language tag."""
         return self.get(lang, [None])[0]
 
@@ -218,17 +217,17 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
 
     .. seealso:: `<https://www.w3.org/TR/tabular-metadata/#datatypes>`_
     """
-    base: str = None
-    format: Optional[str] = None
-    length: Optional[int] = None
-    minLength: Optional[int] = None  # pylint: disable=C0103
-    maxLength: Optional[int] = None  # pylint: disable=C0103
-    minimum: OrderedType = None
-    maximum: OrderedType = None
-    minInclusive: Optional[bool] = None  # pylint: disable=C0103
-    maxInclusive: Optional[bool] = None  # pylint: disable=C0103
-    minExclusive: Optional[bool] = None  # pylint: disable=C0103
-    maxExclusive: Optional[bool] = None  # pylint: disable=C0103
+    base: str | None = None
+    format: str | None = None
+    length: int | None = None
+    minLength: int | None = None  # noqa: N815
+    maxLength: int | None = None  # noqa: N815
+    minimum: OrderedType | None = None
+    maximum: OrderedType | None = None
+    minInclusive: bool | None = None  # noqa: N815
+    maxInclusive: bool | None = None  # noqa: N815
+    minExclusive: bool | None = None  # noqa: N815
+    maxExclusive: bool | None = None  # noqa: N815
 
     def __post_init__(self):
         self.base = functools.partial(
@@ -240,7 +239,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
         self._set_constraints()
         self._validate_constraints()
 
-    def _validate_constraints(self):
+    def _validate_constraints(self):  # noqa: C901
         def error_if(msg, *conditions):
             if any(conditions):
                 raise ValueError(msg)
@@ -261,7 +260,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
 
         if not isinstance(
                 self.basetype(),
-                tuple((DATATYPES[name] for name in ['decimal', 'float', 'datetime', 'duration']))):
+                tuple(DATATYPES[name] for name in ['decimal', 'float', 'datetime', 'duration'])):
             error_if(
                 'Applications MUST raise an error if minimum, minInclusive, maximum, '
                 'maxInclusive, minExclusive, or maxExclusive are specified and the base '
@@ -312,7 +311,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
                 setattr(self, attr_, self.parse(getattr(self, attr_)))
 
     @classmethod
-    def fromvalue(cls, d: Union[str, dict, 'Datatype']) -> 'Datatype':
+    def fromvalue(cls, d: str | dict | Self) -> Self:
         """
         :param v: Initialization data for `cls`; either a single string that is the main datatype \
         of the values of the cell or a datatype description object, i.e. a `dict` or a `cls` \
@@ -361,7 +360,7 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
             return v
         return self.basetype.to_python(v, **self.derived_description)
 
-    def validate(self, v: T) -> T:
+    def validate(self, v: T) -> T:  # noqa: C901
         """Make sure the datatype-level constraints are met."""
         if v is None:
             return v
@@ -406,20 +405,19 @@ class Description(DescriptionBase):  # pylint: disable=R0902
     # reference to the containing object. Note that this attribute is ignored when judging
     # equality between objects. Thus, identically specified columns of different tables will be
     # considered equal.
-    _parent: Optional[DescriptionBase] = None
+    _parent: DescriptionBase | None = None
 
-    aboutUrl: Optional[Union[URITemplate, Invalid]] = None  # pylint: disable=C0103
-    datatype: Optional[Datatype] = None
-    default: Optional[Union[str, list[str]]] = ""
+    aboutUrl: URITemplate | Invalid | None = None  # noqa: N815
+    datatype: Datatype | None = None
+    default: str | list[str] | None = ""
     lang: str = "und"
     null: list[str] = dataclasses.field(default_factory=lambda: [""])
-    ordered: Optional[bool] = None
-    propertyUrl: Optional[Union[URITemplate, Invalid]] = None  # pylint: disable=C0103
-    required: Optional[bool] = None
-    separator: Optional[str] = None
-    textDirection: Optional[  # pylint: disable=C0103
-        Literal["ltr", "rtl", "auto", "inherit"]] = None
-    valueUrl: Optional[Union[URITemplate, Invalid]] = None  # pylint: disable=C0103
+    ordered: bool | None = None
+    propertyUrl: URITemplate | Invalid | None = None  # noqa: N815
+    required: bool | None = None
+    separator: str | None = None
+    textDirection: Literal["ltr", "rtl", "auto", "inherit"] | None = None  # noqa: N815
+    valueUrl: URITemplate | Invalid | None = None  # noqa: N815
 
     def __post_init__(self):
         if self.datatype is not None:
@@ -446,7 +444,7 @@ class Description(DescriptionBase):  # pylint: disable=R0902
             if getattr(self, att) is not None:
                 setattr(self, att, convert_uri_template(getattr(self, att)))
 
-    def inherit(self, attr) -> Optional[Any]:
+    def inherit(self, attr) -> Any:
         """
         The implementation of the inheritance mechanism.
 
@@ -469,7 +467,7 @@ class Description(DescriptionBase):  # pylint: disable=R0902
 
 
 @dataclasses.dataclass
-class Column(Description):
+class Column(Description):  # noqa: PLW1641
     """
     A column description is an object that describes a single column.
 
@@ -479,11 +477,11 @@ class Column(Description):
 
     .. seealso:: `<https://www.w3.org/TR/tabular-metadata/#columns>`_
     """
-    name: str = None
-    suppressOutput: bool = False  # pylint: disable=C0103
-    titles: Optional[NaturalLanguage] = None
+    name: str | None = None
+    suppressOutput: bool = False  # noqa: N815
+    titles: NaturalLanguage | None = None
     virtual: bool = False
-    _number: Optional[int] = None
+    _number: int | None = None
 
     def __post_init__(self):
         super().__post_init__()
@@ -505,7 +503,7 @@ class Column(Description):
     def __eq__(self, other):
         return self.asdict() == other.asdict()
 
-    def has_title(self, v) -> Union[str, bool]:
+    def has_title(self, v) -> str | bool:
         """
         Check whether the name or a title of the column matches v.
 
@@ -522,7 +520,7 @@ class Column(Description):
     def header(self) -> str:  # pylint: disable=missing-function-docstring
         return f'{self}'
 
-    def read(self, v: str, strict=True) -> Any:
+    def read(self, v: str, strict=True) -> Any:  # noqa: C901
         """Convert a str to a Python object according to the spec for the column."""
         required = self.inherit('required')
         null = self.inherit_null()
@@ -580,9 +578,9 @@ class Column(Description):
 @dataclasses.dataclass
 class Reference:
     """A reference specification as used to describe the targets of foreign keys."""
-    resource: Optional[Link] = None
-    schemaReference: Optional[Link] = None  # pylint: disable=C0103
-    columnReference: Optional[list[str]] = None  # pylint: disable=C0103
+    resource: Link | None = None
+    schemaReference: Link | None = None  # noqa: N815
+    columnReference: list[str] | None = None  # noqa: N815
 
     def __post_init__(self):
         if self.resource is not None:
@@ -601,8 +599,8 @@ class Reference:
 @dataclasses.dataclass
 class ForeignKey:
     """A specification of a foreign key."""
-    columnReference: Optional[list[str]] = None  # pylint: disable=C0103
-    reference: Optional[Reference] = None
+    columnReference: list[str] | None = None  # noqa: N815
+    reference: Reference | None = None
 
     def __post_init__(self):
         if isinstance(self.columnReference, str):
@@ -639,9 +637,9 @@ class Schema(Description):
     .. seealso:: `<https://www.w3.org/TR/tabular-metadata/#schemas>`_
     """
     columns: list[Column] = dataclasses.field(default_factory=list)
-    foreignKeys: list[ForeignKey] = dataclasses.field(default_factory=list)  # pylint: disable=C0103
-    primaryKey: Optional[list[str]] = None  # pylint: disable=C0103
-    rowTitles: list[str] = dataclasses.field(default_factory=list)  # pylint: disable=C0103
+    foreignKeys: list[ForeignKey] = dataclasses.field(default_factory=list)  # noqa: N815
+    primaryKey: list[str] | None = None  # noqa: N815
+    rowTitles: list[str] = dataclasses.field(default_factory=list)  # noqa: N815
 
     def __post_init__(self):
         super().__post_init__()
@@ -693,7 +691,7 @@ class Schema(Description):
         return virtual
 
     @classmethod
-    def fromvalue(cls, d: Union[dict, str]) -> 'Schema':
+    def fromvalue(cls, d: dict | str) -> Self:
         """Instantiate a Schema from a dict or a URL to a JSON file."""
         if isinstance(d, str):
             try:
@@ -712,7 +710,7 @@ class Schema(Description):
         """A table's columns mapped by header, i.e. normalized name."""
         return {c.header: c for c in self.columns}
 
-    def get_column(self, name: str, strict: bool = False) -> Optional[Column]:
+    def get_column(self, name: str, strict: bool = False) -> Column | None:
         """Resolve a Column by name, titles or propertyUrl."""
         col = self.columndict.get(name)
         assert (not strict) or (col and col.name), name
@@ -752,13 +750,13 @@ class TableLike(Description):
     and `URI template properties <https://www.w3.org/TR/tabular-metadata/#uri-template-properties>`_
     (see :meth:`~TableLike.expand`).
     """
-    dialect: Optional[Union[str, Dialect]] = None
+    dialect: str | Dialect | None = None
     notes: list[str] = dataclasses.field(default_factory=list)
-    tableDirection: Literal['rtl', 'ltr', 'auto'] = 'auto'  # pylint: disable=invalid-name
-    tableSchema: Optional[Schema] = None  # pylint: disable=invalid-name
+    tableDirection: Literal['rtl', 'ltr', 'auto'] = 'auto'  # noqa: N815
+    tableSchema: Schema | None = None  # noqa: N815
     transformations: list = dataclasses.field(default_factory=list)
-    url: Optional[Link] = None
-    _fname: Union[str, pathlib.Path] = None  # The path of the metadata file.
+    url: Link | None = None
+    _fname: str | pathlib.Path | None = None  # The path of the metadata file.
 
     def __post_init__(self):
         super().__post_init__()
@@ -785,11 +783,11 @@ class TableLike(Description):
             self.at_props['id'] = self.base
         valid_context_property(self.at_props.get('context'))
 
-    def get_column(self, spec: str) -> Optional[Column]:  # pylint: disable=C0116
+    def get_column(self, spec: str) -> Column | None:  # pylint: disable=C0116
         return self.tableSchema.get_column(spec) if self.tableSchema else None
 
     @classmethod
-    def from_file(cls, fname: Union[str, pathlib.Path], data=None) -> 'TableLike':
+    def from_file(cls, fname: str | pathlib.Path, data=None) -> Self:
         """
         Instantiate a CSVW Table or TableGroup description from a metadata file.
         """
@@ -800,7 +798,7 @@ class TableLike(Description):
         return res
 
     @classmethod
-    def from_url(cls, url: str, data=None) -> 'TableLike':
+    def from_url(cls, url: str, data=None) -> Self:
         """
         Instantiate a CSVW Table or TableGroup description from a metadata file specified by URL.
         """
@@ -813,7 +811,7 @@ class TableLike(Description):
         res = cls.fromvalue(data)
         return res
 
-    def to_file(self, fname: Union[str, pathlib.Path], omit_defaults=True) -> pathlib.Path:
+    def to_file(self, fname: str | pathlib.Path, omit_defaults: bool = True) -> pathlib.Path:
         """
         Write a CSVW Table or TableGroup description as JSON object to a local file.
 
@@ -828,7 +826,7 @@ class TableLike(Description):
         return fname
 
     @property
-    def base(self) -> Union[str, pathlib.Path]:
+    def base(self) -> str | pathlib.Path:
         """
         The "base" to resolve relative links against.
         """
@@ -904,7 +902,7 @@ class CsvRow:
 class RowParseSpec:
     """A bag of attributes used when parsing a CSV row."""
     strict: bool
-    log: Optional[logging.Logger]
+    log: logging.Logger | None
     row_implementation: type = collections.OrderedDict
     error: bool = False
 
@@ -951,7 +949,7 @@ class Table(TableLike):
 
     .. seealso:: `<https://www.w3.org/TR/tabular-metadata/#tables>`_
     """
-    suppressOutput: bool = False  # pylint: disable=invalid-name
+    suppressOutput: bool = False  # noqa: N815
     _comments = []
 
     def add_foreign_key(self, colref, ref_resource, ref_colref):
@@ -977,7 +975,7 @@ class Table(TableLike):
             raise ValueError('url property is required for Tables')
 
     @property
-    def local_name(self) -> Union[str, None]:
+    def local_name(self) -> str | None:
         """The filename of a table."""
         return self.url.string if self.url else None
 
@@ -985,11 +983,11 @@ class Table(TableLike):
         return self.dialect or (self._parent and self._parent.dialect) or Dialect()
 
     def write(self,
-              items: Iterable[Union[dict, list, tuple]],
-              fname: Optional[Union[str, pathlib.Path]] = DEFAULT,
-              base: Optional[Union[str, pathlib.Path]] = None,
-              strict: Optional[bool] = False,
-              _zipped: Optional[bool] = False) -> Union[str, int]:
+              items: Iterable[dict | list | tuple],
+              fname: str | pathlib.Path | None = DEFAULT,
+              base: str | pathlib.Path | None = None,
+              strict: bool | None = False,
+              _zipped: bool | None = False) -> str | int:
         """
         Write row items to a CSV file according to the table schema.
 
@@ -1094,7 +1092,7 @@ class Table(TableLike):
                     warnings.warn('Incompatible column titles')
         return header
 
-    def _read_row(
+    def _read_row(  # noqa: C901
             self,
             row: CsvRow,
             parse_spec: RowParseSpec,
@@ -1175,12 +1173,12 @@ class Table(TableLike):
 
     def iterdicts(  # pylint: disable=too-many-locals
             self,
-            log: Optional[logging.Logger] = None,
+            log: logging.Logger | None = None,
             with_metadata: bool = False,
             fname=None,
-            _Row: type = collections.OrderedDict,  # pylint: disable=invalid-name
+            _Row: type = collections.OrderedDict,  # noqa: N803
             strict=True,
-    ) -> Generator[Union[dict[str, Any], tuple[str, int, dict[str, Any]]], None, None]:
+    ) -> Generator[dict[str, Any] | tuple[str, int, dict[str, Any]], None, None]:
         """Iterate over the rows of the table
 
         Create an iterator that maps the information in each row to a `dict` whose keys are
@@ -1308,10 +1306,10 @@ class TableGroup(TableLike):
         return {tname: list(t.iterdicts()) for tname, t in self.tabledict.items()}
 
     def write(self,
-              fname: Union[str, pathlib.Path],
-              strict: Optional[bool] = False,
-              _zipped: Optional[bool] = False,
-              **items: Iterable[Union[list, tuple, dict]]):
+              fname: str | pathlib.Path,
+              strict: bool | None = False,
+              _zipped: bool | None = False,
+              **items: Iterable[list | tuple | dict]):
         """
         Write a TableGroup's data and metadata to files.
 
@@ -1324,7 +1322,7 @@ class TableGroup(TableLike):
             self.tabledict[tname].write(rows, base=fname.parent, strict=strict, _zipped=_zipped)
         self.to_file(fname)
 
-    def copy(self, dest: Union[pathlib.Path, str]):
+    def copy(self, dest: pathlib.Path | str):
         """
         Write a TableGroup's data and metadata to files relative to `dest`, adapting the `base`
         attribute.
@@ -1502,7 +1500,7 @@ class RefValues:
     """Bundle properties of a table row for simpler checking."""
     fname: str
     lineno: int
-    values: Union[str, list[str]]
+    values: str | list[str]
 
     def __str__(self):
         return f'{self.fname}:{self.lineno} Key `{self.values}`'
@@ -1513,12 +1511,7 @@ class CSVW:
     Python API to read CSVW described data and convert it to JSON.
     """
     def __init__(
-            self,
-            url: str,
-            md_url: Optional[str] = None,
-            validate: bool = False,
-            strict: bool = True,
-    ):
+            self, url: str, md_url: str | None = None, validate: bool = False, strict: bool = True):
         self.warnings = []
         self._strict = strict
         w = None
@@ -1557,16 +1550,15 @@ class CSVW:
                 self.t.validate_schema(strict=True)
             else:
                 self.t = TableGroup.from_file(url, data=md)
+        elif is_url(url):
+            self.t = Table.from_url(url, data=md)
+            if no_header:
+                if self.t.dialect:
+                    self.t.dialect.header = False  # pragma: no cover
+                else:
+                    self.t.dialect = Dialect(header=False)
         else:
-            if is_url(url):
-                self.t = Table.from_url(url, data=md)
-                if no_header:
-                    if self.t.dialect:
-                        self.t.dialect.header = False  # pragma: no cover
-                    else:
-                        self.t.dialect = Dialect(header=False)
-            else:
-                self.t = Table.from_file(url, data=md)
+            self.t = Table.from_file(url, data=md)
 
     @property
     def is_valid(self) -> bool:
@@ -1599,7 +1591,7 @@ class CSVW:
             TableGroup(at_props={'base': self.t.base}, tables=self.tables)
 
     @staticmethod
-    def locate_metadata(url=None) -> tuple[dict, bool]:
+    def locate_metadata(url=None) -> tuple[dict, bool]:  # noqa: C901
         """
         Implements metadata discovery as specified in
         `§5. Locating Metadata <https://w3c.github.io/csvw/syntax/#locating-metadata>`_
@@ -1632,10 +1624,11 @@ class CSVW:
             # https://w3c.github.io/csvw/syntax/
             # #default-locations-and-site-wide-location-configuration
             res = utils.request_get(Link('/.well-known/csvm').resolve(url))
-            locs = res.text if res.status_code == 200 else '{+url}-metadata.json\ncsv-metadata.json'
+            locs = res.text if res.status_code == HTTP_OK \
+                else '{+url}-metadata.json\ncsv-metadata.json'
             for line in locs.split('\n'):
                 res = utils.request_get(Link(URITemplate(line).expand(url=url)).resolve(url))
-                if res.status_code == 200:
+                if res.status_code == HTTP_OK:
                     try:
                         md = res.json()
                         if describes(md, url):
@@ -1725,7 +1718,7 @@ class CSVW:
     def _describes(self, table, cols, row, rownum):
         triples = []
 
-        aboutUrl = table.tableSchema.inherit('aboutUrl')  # pylint: disable=invalid-name
+        aboutUrl = table.tableSchema.inherit('aboutUrl')  # noqa: N806
         if aboutUrl:
             triples.append(jsonld.Triple(
                 about=None, property='@id', value=table.expand(aboutUrl, row, _row=rownum)))

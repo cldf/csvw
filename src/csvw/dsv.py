@@ -15,13 +15,13 @@ import io
 import csv
 import codecs
 import shutil
-from typing import Optional, Union, IO, Callable
+from typing import IO
 import pathlib
 import tempfile
 import warnings
 import functools
 import collections
-from collections.abc import Iterable, Generator
+from collections.abc import Iterable, Generator, Callable
 
 from . import utils
 from .dsv_dialects import Dialect
@@ -33,10 +33,10 @@ __all__ = [
     'rewrite', 'add_rows', 'filter_rows_as_dict',
 ]
 
-PathType = Union[str, pathlib.Path]
-LinesOrPath = Union[PathType, IO, Iterable[str]]
+PathType = str | pathlib.Path
+LinesOrPath = PathType | IO | Iterable[str]
 # Note: The value for restkey is a list of all surplus column values.
-DictRowType = collections.OrderedDict[str, Union[str, list[str]]]
+DictRowType = collections.OrderedDict[str, str | list[str]]
 
 
 def normalize_encoding(encoding: str) -> str:
@@ -63,11 +63,7 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
         ...     writer.writerow(['ä', 'ö', 'ü'])
     """
 
-    def __init__(
-            self,
-            f: Optional[PathType] = None,
-            dialect: Optional[Union[Dialect, str]] = None,
-            **kw):
+    def __init__(self, f: PathType | None = None, dialect: Dialect | str | None = None, **kw):
         self.f = f
         self.encoding = kw.pop('encoding', 'utf-8')
         if isinstance(dialect, Dialect):
@@ -89,7 +85,7 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
             if isinstance(self.f, pathlib.Path):
                 self.f = str(self.f)
 
-            self.f = io.open(self.f, 'wt', encoding=self.encoding, newline='')
+            self.f = open(self.f, 'w', encoding=self.encoding, newline='')
             self._close = True
         elif self.f is None:
             self.f = io.StringIO(newline='')
@@ -97,7 +93,7 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
         self.writer = csv.writer(self.f, **self.kw)
         return self
 
-    def read(self) -> Optional[bytes]:
+    def read(self) -> bytes | None:
         """
         If the writer has been initialized passing `None` as target, the CSV data as `bytes` can be
         retrieved calling this method.
@@ -112,12 +108,12 @@ class UnicodeWriter:  # pylint: disable=too-many-instance-attributes
         if self._close:
             self.f.close()
 
-    def writerow(self, row: Iterable[Union[str, None]]):
+    def writerow(self, row: Iterable[str | None]):
         """Write multiple rows."""
         self.writer.writerow(row)
         self._rows_written += 1
 
-    def writerows(self, rows: Iterable[Union[tuple, list, dict]]):
+    def writerows(self, rows: Iterable[tuple | list | dict]):
         """
         Writes each row in `rows` formatted as CSV row. This behaves as
         [`csvwriter.writerows`](https://docs.python.org/3/library/csv.html#csv.csvwriter.writerows)
@@ -158,11 +154,7 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
         ['FK', 'Year', 'Location name', 'Value', 'binary', 'anyURI', 'email', 'boolean', 'array',
         'geojson']
     """
-    def __init__(
-            self,
-            f: LinesOrPath,
-            dialect: Optional[Union[Dialect, str]] = None,
-            **kw):
+    def __init__(self, f: LinesOrPath, dialect: Dialect | str | None = None, **kw):
         self.f = f
         self.encoding = normalize_encoding(kw.pop('encoding', 'utf-8-sig'))
         self.newline = kw.pop('lineterminator', None)
@@ -197,7 +189,7 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
             if isinstance(self.f, pathlib.Path):
                 self.f = str(self.f)
 
-            self.f = io.open(self.f, mode='rt', encoding=self.encoding, newline=self.newline or '')
+            self.f = open(self.f, encoding=self.encoding, newline=self.newline or '')
             self._close = True
         elif not hasattr(self.f, 'read'):
             lines = []
@@ -283,10 +275,10 @@ class UnicodeDictReader(UnicodeReader):
 
     def __init__(
             self,
-            f,
-            fieldnames: Optional[list[str]] = None,
-            restkey: Optional[str] = None,
-            restval: Optional[str] = None,
+            f: str | pathlib.Path | IO | Iterable[str],
+            fieldnames: list[str] | None = None,
+            restkey: str | None = None,
+            restval: str | None = None,
             **kw):
         self._fieldnames = fieldnames   # list of keys for the dict
         self.restkey = restkey          # key to catch long rows
@@ -295,7 +287,7 @@ class UnicodeDictReader(UnicodeReader):
         super().__init__(f, **kw)
 
     @property
-    def fieldnames(self) -> Optional[list[str]]:
+    def fieldnames(self) -> list[str] | None:
         """Get the fieldnames, i.e. the dictionary keys for the rows."""
         if self._fieldnames is None:
             try:  # Read the first row.
@@ -311,7 +303,7 @@ class UnicodeDictReader(UnicodeReader):
     def __next__(self) -> DictRowType:
         if self.line_num == 0:
             # Used only for its side effect.
-            self.fieldnames  # pylint: disable=pointless-statement
+            _ = self.fieldnames  # pylint: disable=pointless-statement
         row = super().__next__()
         self.line_num = self.reader.line_num
 
@@ -364,11 +356,13 @@ class NamedTupleReader(UnicodeDictReader):
             **{self._normalize_fieldname(k): v for k, v in d.items() if k in self.fieldnames})
 
 
-def iterrows(lines_or_file: LinesOrPath,
-             namedtuples: Optional[bool] = False,
-             dicts: Optional[bool] = False,
-             encoding: Optional[str] = 'utf-8',
-             **kw) -> Generator:
+def iterrows(
+        lines_or_file: LinesOrPath,
+        namedtuples: bool = False,
+        dicts: bool = False,
+        encoding: str = 'utf-8',
+        **kw,
+) -> Generator:
     """Convenience factory function for csv reader.
 
     :param lines_or_file: Content to be read. Either a file handle, a file path or a list\
@@ -395,7 +389,7 @@ def iterrows(lines_or_file: LinesOrPath,
 reader = iterrows
 
 
-def rewrite(fname: PathType, visitor: Callable[[int, list[str]], Union[None, list[str]]], **kw):
+def rewrite(fname: PathType, visitor: Callable[[int, list[str]], None | list[str]], **kw):
     """Utility function to rewrite rows in dsv files.
 
     :param fname: Path of the dsv file to operate on.
@@ -452,11 +446,11 @@ def filter_rows_as_dict(fname: PathType, filter_: Callable[[dict], bool], **kw) 
 class DictFilter:  # pylint: disable=R0903
     """Utility to apply a filter to a row as dict, while iterating over rows a list."""
     def __init__(self, filter_: Callable[[dict[str, str]], bool]):
-        self.header: Optional[list[str]] = None
+        self.header: list[str] | None = None
         self.filter = filter_
         self.removed: int = 0
 
-    def __call__(self, i: int, row: list[str]) -> Optional[list[str]]:
+    def __call__(self, i: int, row: list[str]) -> list[str] | None:
         if i == 0:
             self.header = row
             return row

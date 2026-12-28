@@ -4,7 +4,7 @@ Functionality to transform CSVW row values to RDF.
 import re
 import json
 import math
-from typing import TYPE_CHECKING, Any, Union
+from typing import TYPE_CHECKING, Any
 import decimal
 import pathlib
 import datetime
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 __all__ = ['group_triples', 'to_json', 'Triple', 'format_value']
 
 
-def format_value(value: Any, col: 'Column') -> str:  # pylint: disable=R0911
+def format_value(value: Any, col: 'Column') -> str:  # noqa: PLR0911,C901
     """
     Format values as JSON-LD literals.
     """
@@ -66,7 +66,7 @@ class Triple:
     property: str
     value: str
 
-    def as_rdflib_triple(self) -> tuple[URIRef, URIRef, Union[URIRef, Literal]]:
+    def as_rdflib_triple(self) -> tuple[URIRef, URIRef, URIRef | Literal]:
         """The triple suitable for inclusion in an rdflib.Graph."""
         return (
             URIRef(self.about),
@@ -74,7 +74,7 @@ class Triple:
             URIRef(self.value) if is_url(self.value) else Literal(self.value))
 
     @classmethod
-    def from_col(  # pylint: disable=R0913,R0917
+    def from_col(  # noqa: PLR0913,PLR0917
             cls,
             table: 'Table',
             col: 'Column',
@@ -88,18 +88,17 @@ class Triple:
         """
         _name = col.header if col else None
 
-        propertyUrl = col.propertyUrl if col \
-            else table.inherit('propertyUrl')  # pylint: disable=C0103
+        propertyUrl = col.propertyUrl if col else table.inherit('propertyUrl')  # noqa: N806
         if propertyUrl:
             prop = table.expand(propertyUrl, row, _row=rownum, _name=_name, qname=True)
 
         is_type = prop == 'rdf:type'
-        valueUrl = col.valueUrl if col else table.inherit('valueUrl')  # pylint: disable=C0103
+        valueUrl = col.valueUrl if col else table.inherit('valueUrl')  # noqa: N806
         if valueUrl:
             val = table.expand(valueUrl, row, _row=rownum, _name=_name, qname=is_type)
         val = format_value(val, col)
         s = None
-        aboutUrl = col.aboutUrl if col else None  # pylint: disable=invalid-name
+        aboutUrl = col.aboutUrl if col else None  # noqa: N806
         if aboutUrl:
             s = table.expand(aboutUrl, row, _row=rownum, _name=_name) or s
         return cls(about=s, property=prop, value=val)

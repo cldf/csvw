@@ -47,7 +47,7 @@ def csvwdescribe(args=None, test=False):
     )
     fargs = ['describe', '--json']
     if args.delimiter:
-        fargs.extend(['--dialect', '{"delimiter": "%s"}' % args.delimiter])
+        fargs.extend(['--dialect', f'{{"delimiter": "{args.delimiter}"}}'])
     onefile = False
     if len(args.csv) == 1 and '*' not in args.csv[0]:
         onefile = True

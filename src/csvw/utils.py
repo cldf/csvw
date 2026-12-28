@@ -1,7 +1,6 @@
 """
 Misc
 """
-import io
 import re
 import json
 import string
@@ -10,10 +9,12 @@ import logging
 import warnings
 import contextlib
 import collections
+from collections.abc import Callable
 import dataclasses
 import unicodedata
 import urllib.request
-from typing import Callable, Any, Union, Optional, Literal
+from typing import Any, Literal
+import importlib.metadata
 
 HTTP_REQUEST_TIMEOUT = 10
 
@@ -32,7 +33,7 @@ class LinkHeader:
         <uri-reference>; param1=value1; param2="value2"
         """
         comps = re.split(r'>\s*;\s*', s.strip(), maxsplit=1)
-        if len(comps) == 2:
+        if len(comps) == 2:  # noqa: PLR2004
             url, sparams = comps
             url += '>'
         else:
@@ -60,11 +61,7 @@ class LinkHeader:
 
 
 @contextlib.contextmanager
-def urlopen(
-        url,
-        method: Optional[Literal['HEAD', 'GET']] = 'GET',
-        timeout=HTTP_REQUEST_TIMEOUT,
-):
+def urlopen(url, method: Literal['HEAD', 'GET'] = 'GET', timeout: int = HTTP_REQUEST_TIMEOUT):
     """
     Open URLs
     - without raising an exception on HTTP errors,
@@ -76,7 +73,7 @@ def urlopen(
         http_response = https_response = lambda self, req, res: res  # pylint: disable=C3001
 
     opener = urllib.request.build_opener(NonRaisingHTTPErrorProcessor)
-    opener.addheaders = [('User-agent', 'csvw/4.0.0')]
+    opener.addheaders = [('User-agent', f'csvw/{importlib.metadata.version("csvw")}')]
     yield opener.open(urllib.request.Request(url, method=method), timeout=timeout)
 
 
@@ -122,7 +119,7 @@ def request_get(url: str) -> GetResponse:
 
 def log_or_raise(
         msg: str,
-        log: Optional[logging.Logger] = None,
+        log: logging.Logger | None = None,
         level: str = 'warning',
         exception_cls: type = ValueError):
     """
@@ -138,10 +135,10 @@ def log_or_raise(
 def json_open(filename, mode='r', encoding='utf-8'):
     """Open a text file suitable for reading JSON content, i.e. assuming it is utf-8 encoded."""
     assert encoding == 'utf-8'
-    return io.open(filename, mode, encoding=encoding)
+    return open(filename, mode, encoding=encoding)
 
 
-def get_json(fname) -> Union[list, dict]:
+def get_json(fname) -> list | dict:
     """Retrieve JSON content from a local file or remote URL."""
     fname = str(fname)
     if is_url(fname):
@@ -159,16 +156,16 @@ def is_url(s):  # pylint: disable=C0116
     return re.match(r'https?://', str(s))
 
 
-def type_checker(  # pylint: disable=R0913,R0917
+def type_checker(  # noqa: PLR0913,PLR0917
         type_: type,
-        default: Optional[Any],
-        v: Union[list[Any], Any],
+        default: Any,
+        v: list[Any] | Any,
         allow_none: bool = False,
-        cond: Optional[Callable[[Any], bool]] = None,
-        allow_list=True,
+        cond: Callable[[Any], bool] | None = None,
+        allow_list: bool = True,
 ) -> Any:
     """Check if a value has a certain type (with bells and whistles), warn if not."""
-    if allow_list and type_ != list and isinstance(v, list):
+    if allow_list and type_ is not list and isinstance(v, list):
         # Convert a list of strings by applying the conversion to each not-None item.
         return [v for v in [type_checker(type_, None, vv, cond=cond) for vv in v] if v is not None]
 
@@ -176,7 +173,7 @@ def type_checker(  # pylint: disable=R0913,R0917
         return v
 
     # Note: `bool` is a `subclass` of int in Python!
-    if not isinstance(v, type_) or (type_ == int and isinstance(v, bool)) or (cond and not cond(v)):
+    if not isinstance(v, type_) or (type_ is int and isinstance(v, bool)) or (cond and not cond(v)):
         warnings.warn(f'Invalid value for property: {v}')
         return default
     return v
