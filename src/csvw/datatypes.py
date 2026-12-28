@@ -1324,24 +1324,6 @@ class NumberPattern:
                 break
         return i
 
-    @staticmethod
-    def _get_significant(groups):
-        significant, leadingzero, skip = [], False, True
-
-        for c in ''.join(groups):
-            if c in ['+', '-', '%',  # fixme: permil  # pylint: disable=fixme
-                     ]:
-                continue
-            if c == '0' and skip:
-                leadingzero = True
-                continue
-            if c != '0':
-                skip = False
-            significant.append(c)
-        if not significant and leadingzero:
-            significant = ['0']
-        return significant
-
     def is_valid(self, s: str) -> bool:
         """Validates a string representing a number against the pattern."""
         def digits(ss):
@@ -1350,12 +1332,13 @@ class NumberPattern:
         integral_part, _, decimal_part = s.partition('.')
         decimal_part, _, _ = decimal_part.lower().partition('e')
         groups = integral_part.split(',')
-        significant = self._get_significant(groups)
+        # Leading zeros count: "005" has the three digits required by the pattern "000".
+        integral_digits = [c for c in ''.join(groups) if c not in '+-%‰']
 
         if any((
             all((
                 self.min_digits_before_decimal_point,
-                len(significant) < self.min_digits_before_decimal_point)),
+                len(integral_digits) < self.min_digits_before_decimal_point)),
             all((
                 self.primary_grouping_size,
                 groups,
