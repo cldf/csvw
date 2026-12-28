@@ -189,10 +189,10 @@ class base64Binary(anyAtomicType):  # noqa: N801
         except UnicodeEncodeError:
             base64Binary.value_error(v[:10])
         try:
-            res = base64.decodebytes(res)
-        except Exception as e:
+            # Allow whitespace (including line wrapping from encodebytes), not arbitrary bytes.
+            return base64.b64decode(res.translate(None, b' \t\r\n'), validate=True)
+        except binascii.Error as e:
             raise ValueError('invalid base64 encoding') from e
-        return res
 
     @staticmethod
     def to_string(v, **_):  # pylint: disable=C0116
