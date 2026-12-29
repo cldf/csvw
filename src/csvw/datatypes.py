@@ -651,6 +651,8 @@ class decimal(anyAtomicType):  # noqa: N801
                 warnings.warn('Invalid special value for decimal')
                 return _decimal.Decimal(decimal._special[v])
             v, factor = _strip_number_format(v, pattern, decimalChar, groupChar)
+            if '_' in v:
+                decimal.value_error(v)
         try:
             return _decimal.Decimal(v) * factor
         except (TypeError, _decimal.InvalidOperation):
@@ -919,6 +921,8 @@ class _float(anyAtomicType):  # noqa: N801
         try:
             if isinstance(v, str):
                 v, factor = _strip_number_format(v, pattern, decimalChar, groupChar)
+                if '_' in v:
+                    raise ValueError
                 if factor != 1:
                     v = _decimal.Decimal(v) * factor
             return float(v)

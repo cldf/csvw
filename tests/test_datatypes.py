@@ -211,6 +211,9 @@ def test_invalid_spec(spec):
         ({'base': "json", "format": '{"type":"object","required":["a"]}'}, '{"x": 1}'),
         ({'base': 'boolean'}, 'J'),
         ('float', ' '),
+        ('integer', '1_2'),
+        ('decimal', '1_2.5'),
+        ('float', '1_2'),
         ({'base': 'string', 'length': 5, '@id': 'x', 'dc:type': ''}, 'abc'),
         ({'base': 'binary'}, 'sp\u00e4m'),
         ({'base': 'binary'}, 'aGVsbG8gd29ybGQ'),
@@ -269,6 +272,9 @@ def test_number():
     assert t.formatted(v) == '3'
     with pytest.raises(ValueError):
         t.validate(12)
+
+    t = Datatype.fromvalue({'base': 'integer', 'format': {'groupChar': '_'}})
+    assert t.read('1_234') == 1234
 
     t = Datatype.fromvalue(
         {'base': 'decimal', 'format': {'groupChar': '.', 'decimalChar': ','}})
