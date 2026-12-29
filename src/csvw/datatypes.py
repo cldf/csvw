@@ -445,7 +445,15 @@ class dateTimeStamp(dateTime):  # noqa: N801
     Maps to `datetime.datetime`.
     """
     name = 'dateTimeStamp'
-    example = '2018-12-10T20:20:20'
+    example = '2018-12-10T20:20:20Z'
+
+    @staticmethod
+    def to_python(v, regex=None, tz_marker=None, pattern=None, **kw):
+        """Require a timezone on the value as well as in the format."""
+        result = dateTime.to_python(v, regex, tz_marker, pattern, **kw)
+        if result.utcoffset() is None:
+            dateTimeStamp.value_error(v)
+        return result
 
     @staticmethod
     def derived_description(datatype: "csvw.Datatype") -> WithDatetimeFormat:
