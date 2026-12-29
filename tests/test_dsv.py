@@ -171,6 +171,13 @@ def test_UnicodeReader_comments(lines=['1,x,y', ' *1,a,b', 'a,b,c', '*1,1,2']):
     assert reader.comments[0] == (3, '1,1,2')
 
 
+def test_literal_comment_prefix():
+    dialect = Dialect(commentPrefix='//', skipRows=1)
+    with UnicodeReader(['/source', '///usr/local', 'value'], dialect=dialect) as reader:
+        assert list(reader) == [['value']]
+    assert reader.comments == [(0, '/source'), (1, '/usr/local')]
+
+
 def test_iterrows_iterable():
     def lines():
         for _ in range(10):
