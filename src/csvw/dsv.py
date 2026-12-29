@@ -221,9 +221,10 @@ class UnicodeReader:  # pylint: disable=too-many-instance-attributes
                 if (row and self.dialect.commentPrefix and
                         row[0].startswith(self.dialect.commentPrefix)) or \
                         (row and self.lineno < self.dialect.skipRows):
+                    comment = self.dialect.delimiter.join(row)
                     self.comments.append((
                         self.lineno,
-                        self.dialect.delimiter.join(row).lstrip(self.dialect.commentPrefix).strip(),
+                        comment.removeprefix(self.dialect.commentPrefix or '').strip(),
                     ))
                 row = self._next_row()
             row = [self.dialect.trimmer(s) for s in row][self.dialect.skipColumns:]
