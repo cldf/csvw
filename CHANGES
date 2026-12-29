@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+Version 5.0.0
+-------------
 
 - Drop py3.10 compat.
 - Switch to pyproject.toml.

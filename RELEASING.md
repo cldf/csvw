@@ -1,6 +1,5 @@
 
-Releasing csvw
-==============
+# Releasing csvw
 
 - Do platform test via tox:
 ```shell
