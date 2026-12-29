@@ -226,6 +226,22 @@ def test_invalid_value(datatype, val):
         t.read(val)
 
 
+@pytest.mark.parametrize('fmt, value', [
+    (None, '2012-12-01T12:12:12'),
+    ('d.M.yyyy HH:mm XXX', '1.12.2012 12:12'),
+])
+def test_timestamp_requires_timezone(fmt, value):
+    timestamp = Datatype.fromvalue({'base': 'dateTimeStamp', 'format': fmt})
+    with pytest.raises(ValueError):
+        timestamp.read(value)
+
+
+def test_timestamp_utc():
+    value = '2012-12-01T12:12:12'
+    assert Datatype.fromvalue('dateTimeStamp').read(value + 'Z').utcoffset() == datetime.timedelta(0)
+    assert Datatype.fromvalue('dateTime').read(value).tzinfo is None
+
+
 def test_json():
     """
     If the format annotation is JSON but **not** a valid JSON Schema, emit a warning.
