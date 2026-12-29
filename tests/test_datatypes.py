@@ -319,6 +319,17 @@ def test_date_with_timezone(fmt, value, minutes):
     assert datatype.formatted(date) == value
 
 
+@pytest.mark.parametrize('fmt,value', [
+    ('yyyy-MM-dd', '2024-03-010'),
+    ('d.M.yyyy', '1.3.2024oops'),
+    ('yyyy-MM-ddXXX', '2024-03-01junk+05:30'),
+])
+def test_date_rejects_trailing_data(fmt, value):
+    datatype = Datatype.fromvalue({'base': 'date', 'format': fmt})
+    with pytest.raises(ValueError):
+        datatype.read(value)
+
+
 def test_date():
     with pytest.warns(UserWarning):
         Datatype.fromvalue({'base': 'date', 'format': '2012+12+12'})

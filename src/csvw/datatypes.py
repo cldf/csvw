@@ -421,8 +421,14 @@ class date(dateTime):  # noqa: N801
             offset = match and re.fullmatch(r' ?([+-][0-9]{2})([0-9]{2})?', v[match.end():])
             if offset:
                 v = f'{v[:match.end()]}{offset.group(1)}:{offset.group(2) or "00"}'
-        return with_tz(
-            v, dateTime.to_python, (), {'regex': regex, 'fmt': fmt, 'pattern': pattern})
+
+        def parse_date(value):
+            # Check the entire date after with_tz has removed any timezone suffix.
+            if regex and not regex.fullmatch(value.rstrip()):
+                date.value_error(v)
+            return dateTime.to_python(value, regex=regex, fmt=fmt, pattern=pattern)
+
+        return with_tz(v, parse_date, (), {})
 
     @staticmethod
     def to_string(v,   # pylint: disable=C0116,W0221
