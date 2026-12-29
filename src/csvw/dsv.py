@@ -350,6 +350,7 @@ class NamedTupleReader(UnicodeDictReader):
     def item(self, row):
         """Create a namedtuple from a row."""
         d = UnicodeDictReader.item(self, row)
+        assert self.fieldnames is not None
         for name in self.fieldnames:
             d.setdefault(name, None)
         return self.cls(
@@ -459,6 +460,7 @@ class DictFilter:  # pylint: disable=R0903
         if i == 0:
             self.header = row
             return row
+        assert self.header is not None
         if row:
             item = dict(zip(self.header, row, strict=False))
             if self.filter(item):

@@ -97,6 +97,10 @@ select = [
     "PL",
     "E",
     "F",
+    "ISC",
+    "PIE",
+    "PTH",
+    "FLY",
 ]
 ignore = [
     "PLW2901",

@@ -101,7 +101,7 @@ def csvw2datasette(args=None, test=False):
         csvw2datasette.__doc__,
         args,
         (['url'], {'help': 'URL or local path to CSV or JSON metadata file.'}),
-        (['-o', '--outdir'], {'type': pathlib.Path, 'default': pathlib.Path('.')}),
+        (['-o', '--outdir'], {'type': pathlib.Path, 'default': pathlib.Path()}),
     )
     dbname, mdname = 'datasette.db', 'datasette-metadata.json'
     csvw = CSVW(args.url)

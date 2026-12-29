@@ -13,7 +13,7 @@ import dataclasses
 import functools
 import warnings
 from collections.abc import Callable
-from typing import Literal
+from typing import Any, Literal, Self, get_args
 
 from . import utils
 from .metadata_utils import dataclass_asdict
@@ -23,6 +23,7 @@ __all__ = ['Dialect']
 ENCODING_MAP = {
     'UTF-8-BOM': 'utf-8-sig',  # Recognize the name of this encoding in R.
 }
+TrimType = Literal['true', 'false', 'start', 'end']
 
 
 def convert_encoding(s):
@@ -57,7 +58,7 @@ class Dialect:  # pylint: disable=too-many-instance-attributes
     skipColumns: int = 0  # noqa: N815
     skipBlankRows: bool = False  # noqa: N815
     skipInitialSpace: bool = False  # noqa: N815
-    trim: Literal['true', 'false', 'start', 'end'] = 'false'
+    trim: TrimType = 'false'
 
     def __post_init__(self):
         self.encoding = convert_encoding(self.encoding)
@@ -76,9 +77,9 @@ class Dialect:  # pylint: disable=too-many-instance-attributes
         self.trim = utils.type_checker(
             (str, bool), 'false', str(self.trim).lower()
             if isinstance(self.trim, bool) else self.trim)
-        assert self.trim in ['true', 'false', 'start', 'end'], 'invalid trim'
+        assert self.trim in get_args(TrimType), 'invalid trim'
 
-    def updated(self, **kw) -> 'Dialect':
+    def updated(self, **kw) -> Self:
         """Update the spec, returning a new updated object."""
         res = self.__class__(**dataclasses.asdict(self))
         for k, v in kw.items():
@@ -86,7 +87,7 @@ class Dialect:  # pylint: disable=too-many-instance-attributes
         return res
 
     @functools.cached_property
-    def escape_character(self):  # pylint: disable=C0116
+    def escape_character(self) -> str | None:  # pylint: disable=C0116
         return None if self.quoteChar is None else ('"' if self.doubleQuote else '\\')
 
     @functools.cached_property
@@ -106,18 +107,18 @@ class Dialect:  # pylint: disable=too-many-instance-attributes
             'end': lambda s: s.rstrip()
         }[self.trim]
 
-    def asdict(self, omit_defaults=True):
+    def asdict(self, omit_defaults: bool = True):
         """The dialect spec as dict suitable for JSON serialization."""
         return dataclass_asdict(self, omit_defaults=omit_defaults)
 
     @property
-    def python_encoding(self):
+    def python_encoding(self) -> str:
         """
         Turn the encoding name into something understood by python.
         """
         return ENCODING_MAP.get(self.encoding, self.encoding)
 
-    def as_python_formatting_parameters(self):
+    def as_python_formatting_parameters(self) -> dict[str, Any]:
         """
         Turn the dialect spec into a dict suitable as kwargs for Python's csv implementation.
         """

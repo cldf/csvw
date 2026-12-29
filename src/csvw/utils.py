@@ -134,10 +134,10 @@ def log_or_raise(
         raise exception_cls(msg)
 
 
-def json_open(filename, mode='r', encoding='utf-8'):
+def json_open(filename: PathType, mode: str = 'r', encoding: str = 'utf-8'):
     """Open a text file suitable for reading JSON content, i.e. assuming it is utf-8 encoded."""
     assert encoding == 'utf-8'
-    return open(filename, mode, encoding=encoding)
+    return pathlib.Path(filename).open(mode, encoding=encoding)
 
 
 def get_json(fname: PathType) -> list | dict:
@@ -159,7 +159,7 @@ def is_url(s):  # pylint: disable=C0116
 
 
 def type_checker(  # noqa: PLR0913,PLR0917
-        type_: type,
+        type_: type | tuple,
         default: Any,
         v: list[Any] | Any,
         allow_none: bool = False,
