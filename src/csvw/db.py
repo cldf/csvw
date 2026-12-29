@@ -115,7 +115,7 @@ def insert(db: sqlite3.Connection,
 def select(db: sqlite3.Connection, table: str) -> tuple[list[str], Sequence]:
     """Shortcut to construct and execute simple SELECT statements."""
     cu = db.execute(f"SELECT * FROM {quoted(table)}")
-    cols = [d[0] for d in cu.description]
+    cols: list[str] = [d[0] or str(i) for i, d in enumerate(cu.description, start=1)]
     return cols, list(cu.fetchall())
 
 
