@@ -473,7 +473,12 @@ class _time(dateTime):  # noqa: N801
 
     @staticmethod
     def derived_description(datatype: "csvw.Datatype") -> WithDatetimeFormat:
-        return dt_format_and_regex(datatype.format or 'HH:mm:ss', no_date=True)
+        if datatype.format:
+            return dt_format_and_regex(datatype.format, no_date=True)
+        # Without a format, fractions of seconds are valid, too.
+        res = dt_format_and_regex('HH:mm:ss', no_date=True)
+        regex = re.compile(res['regex'].pattern + r'(\.(?P<microsecond>[0-9]+))?')
+        return {'fmt': None, 'tz_marker': None, 'regex': regex, 'pattern': None}
 
     @staticmethod
     def to_python(v, regex=None, tz_marker=None, pattern=None, **_):
@@ -484,7 +489,9 @@ class _time(dateTime):  # noqa: N801
 
     @staticmethod
     def to_string(v, pattern=None, **_):  # pylint: disable=C0116
-        return babel.dates.format_time(v, tzinfo=v.tzinfo, format=pattern, locale='en')
+        if pattern:
+            return babel.dates.format_time(v, tzinfo=v.tzinfo, format=pattern, locale='en')
+        return (v.timetz() if isinstance(v, datetime.datetime) else v).isoformat()
 
 
 @register

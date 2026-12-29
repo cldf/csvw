@@ -325,6 +325,25 @@ def test_date_with_timezone(fmt, value, minutes):
     assert datatype.formatted(date) == value
 
 
+@pytest.mark.parametrize(
+    'value,microsecond,minutes',
+    [
+        ('11:11:11', 0, None),
+        ('11:11:11.500000', 500000, None),
+        ('11:11:11+05:30', 0, 330),
+        ('11:11:11.000120-08:00', 120, -480),
+    ]
+)
+def test_time_without_format(value, microsecond, minutes):
+    datatype = Datatype.fromvalue('time')
+    time = datatype.read(value)
+    assert time.time() == datetime.time(11, 11, 11, microsecond)
+    assert time.utcoffset() == (
+        None if minutes is None else datetime.timedelta(minutes=minutes))
+    assert datatype.formatted(time) == value
+    assert datatype.formatted(time.timetz()) == value
+
+
 def test_date():
     with pytest.warns(UserWarning):
         Datatype.fromvalue({'base': 'date', 'format': '2012+12+12'})
