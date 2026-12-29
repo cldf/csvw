@@ -1090,9 +1090,9 @@ class Table(TableLike):
                 zipfname = fpath.parent.joinpath(fpath.name + '.zip')
                 if zipfname.exists():
                     zipf = stack.enter_context(zipfile.ZipFile(zipfname))  # pylint: disable=R1732
-                    handle = io.TextIOWrapper(
-                        zipf.open(next(n for n in zipf.namelist() if n.endswith(fpath.name))),
-                        encoding=dialect.encoding)
+                    member = next(
+                        n for n in zipf.namelist() if pathlib.PurePosixPath(n).name == fpath.name)
+                    handle = io.TextIOWrapper(zipf.open(member), encoding=dialect.encoding)
 
         return stack.enter_context(UnicodeReaderWithLineNumber(handle, dialect=dialect))
 

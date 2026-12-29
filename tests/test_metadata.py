@@ -821,6 +821,18 @@ def test_zip_support(tmp_path):
     assert len(list(csvw.TableGroup.from_file(out.parent / 'md.json').tables[0])) == 4
 
 
+def test_zip_support_matches_member_basename(tmp_path):
+    import zipfile
+
+    with zipfile.ZipFile(tmp_path / 'data.csv.zip', 'w') as archive:
+        archive.writestr('backup-data.csv', 'id\nbackup\n')
+        archive.writestr('nested/data.csv', 'id\ncurrent\n')
+
+    table = csvw.Table.fromvalue({'url': 'data.csv'})
+    rows = list(table.iterdicts(fname=tmp_path / 'data.csv'))
+    assert rows == [{'id': 'current'}]
+
+
 def test_from_url(mocker):
     def request_get(url):
         return GetResponse(content=FIXTURES.joinpath(url.split('/')[-1]).read_bytes())
