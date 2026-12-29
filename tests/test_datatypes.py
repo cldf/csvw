@@ -365,3 +365,19 @@ def test_NumberPattern():
     np = NumberPattern('0.0E#,##0 #')
     assert np.exponent_digits == 4
     assert not NumberPattern('#,##,##0').is_valid('234,567')
+
+
+@pytest.mark.parametrize(
+    'pattern,string,value',
+    [
+        ('000', '005', 5),
+        ('000', '-005', -5),
+        ('00.00', '05.50', decimal.Decimal('5.5')),
+    ]
+)
+def test_number_pattern_with_leading_zeros(pattern, string, value):
+    t = Datatype.fromvalue({'base': 'decimal', 'format': pattern})
+    assert t.formatted(value) == string
+    assert t.read(string) == value
+    with pytest.raises(ValueError):
+        t.read(string.replace('0', '', 1))
