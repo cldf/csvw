@@ -406,3 +406,19 @@ def test_number_pattern_with_leading_zeros(pattern, string, value):
     assert t.read(string) == value
     with pytest.raises(ValueError):
         t.read(string.replace('0', '', 1))
+
+
+@pytest.mark.parametrize(
+    'attr,bound,valid,invalid',
+    [
+        ('minimum', 0.1, '0.1', '0.09'),
+        ('maximum', 0.7, '0.7', '0.71'),
+        ('minimum', 2.0**60, str(2**60), str(2**60 - 1)),
+    ]
+)
+def test_decimal_float_bounds(attr, bound, valid, invalid):
+    dt = Datatype.fromvalue({'base': 'decimal', attr: bound})
+    assert dt.read(valid) == decimal.Decimal(valid)
+    with pytest.raises(ValueError):
+        dt.read(invalid)
+    assert getattr(Datatype.fromvalue(dt.asdict()), attr) == getattr(dt, attr)

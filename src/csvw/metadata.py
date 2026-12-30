@@ -321,8 +321,12 @@ class Datatype(DescriptionBase):  # pylint: disable=too-many-instance-attributes
         for att in ('length', 'maxLength', 'minLength'):
             setattr(self, att, utils.optcast(int)(getattr(self, att)))
         for attr_ in self._min_max_attrs:
-            if getattr(self, attr_) is not None:
-                setattr(self, attr_, self.parse(getattr(self, attr_)))
+            value = getattr(self, attr_)
+            if value is not None:
+                if self.base == 'decimal' and isinstance(value, float) \
+                        and not value.is_integer():
+                    value = decimal.Decimal(str(value))  # 0.1, not the exact binary value
+                setattr(self, attr_, self.parse(value))
 
     @classmethod
     def fromvalue(cls, d: str | dict | Self) -> Self:
