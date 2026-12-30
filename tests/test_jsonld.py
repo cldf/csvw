@@ -1,7 +1,9 @@
+import datetime
 import pathlib
 
 import pytest
 
+from csvw import Column
 from csvw.jsonld import *
 
 
@@ -32,3 +34,29 @@ def test_grouped():
 
 def test_format_value():
     assert format_value(pathlib.Path(__file__), None) == __file__
+
+
+@pytest.mark.parametrize(
+    'value,expected',
+    [
+        ('12:00:00.500000+00:00', '12:00:00.5Z'),
+        ('12:00:00.123456+05:30', '12:00:00.123456+05:30'),
+        ('12:00:00.500000-08:00', '12:00:00.5-08:00'),
+        ('12:00:00.500000', '12:00:00.5'),
+        ('12:00:00.100200', '12:00:00.1002'),
+        ('12:00:00.500000+00:00:30', '12:00:00.5+00:00:30'),
+        ('12:00:00.123456+05:30:10.500000', '12:00:00.123456+05:30:10.500000'),
+        ('12:00:00+05:30:10.500000', '12:00:00+05:30:10.500000'),
+        ('12:00:00+00:00', '12:00:00Z'),
+        ('12:00:00+00:00:30', '12:00:00+00:00:30'),
+        ('12:00:00-08:00', '12:00:00-08:00'),
+        ('12:00:00', '12:00:00'),
+    ]
+)
+def test_format_value_time_with_fraction_and_offset(value, expected):
+    col = Column.fromvalue({'datatype': 'time'})
+    assert format_value(datetime.time.fromisoformat(value), col) == expected
+
+    col = Column.fromvalue({'datatype': 'dateTime'})
+    value = datetime.datetime.fromisoformat(f'2020-01-10T{value}')
+    assert format_value(value, col) == f'2020-01-10T{expected}'

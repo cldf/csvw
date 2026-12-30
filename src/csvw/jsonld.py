@@ -35,9 +35,9 @@ def format_value(value: Any, col: 'Column') -> str:  # noqa: PLR0911,C901
         if col and col.datatype.base == 'date':
             res = re.sub('T[0-9.:]+', '', res)
         if isinstance(value, (datetime.datetime, datetime.time)):
-            stamp, _, milliseconds = res.partition('.')
-            return f'{stamp}.{milliseconds.rstrip("0")}' if milliseconds \
-                else stamp.replace('+00:00', 'Z')
+            # Strip zeros of the fraction of the time, but not those of a UTC offset after it.
+            res = re.sub(r'^((?:[^T]*T)?[\d:]+\.\d*?)0+(?=[+-]|$)', r'\1', res)
+            return re.sub(r'\+00:00$', 'Z', res)
         return res  # pragma: no cover
     if isinstance(value, datetime.timedelta):
         return col.datatype.formatted(value)
