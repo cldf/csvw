@@ -517,8 +517,8 @@ class duration(anyAtomicType):  # noqa: N801
 
     @staticmethod
     def to_python(v, format=None, **_):  # pylint: disable=C0116,W0622
-        if format and not re.match(format, v):
-            raise ValueError
+        if format and not re.fullmatch(format, v):
+            raise ValueError(f'invalid lexical value for duration with format {format}: {v}')
         return isodate.parse_duration(v)
 
     @staticmethod

@@ -370,6 +370,9 @@ def test_date():
     t = Datatype.fromvalue({'base': 'duration', 'format': 'P[1-5]Y'})
     with pytest.raises(ValueError):
         t.parse('P8Y')
+    with pytest.raises(ValueError):
+        t.parse('P1Y6M')
+    assert t.formatted(t.parse('P5Y')) == 'P5Y'
 
 
 def test_misc():
