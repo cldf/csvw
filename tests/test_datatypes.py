@@ -207,6 +207,8 @@ def test_invalid_spec(spec):
         ({'base': 'double', 'minimum': 10}, '3.1'),
         ({'base': 'string', 'format': '[0-9]+[a-z]+'}, 'abc'),
         ({'base': 'string', 'format': '[0-9]+[a-z]+'}, '1a.'),
+        ({'base': 'normalizedString', 'format': '[0-9]+[a-z]+'}, 'abc'),
+        ({'base': 'normalizedString', 'format': '[0-9]+[a-z]+'}, '1a.'),
         ("NMTOKEN", 'bold,brash'),
         ({'base': "json", "format": '{"type":"object","required":["a"]}'}, '{"x": 1}'),
         ({'base': 'boolean'}, 'J'),
@@ -243,6 +245,17 @@ def test_timestamp_utc():
     value = '2012-12-01T12:12:12'
     assert Datatype.fromvalue('dateTimeStamp').read(value + 'Z').utcoffset() == datetime.timedelta(0)
     assert Datatype.fromvalue('dateTime').read(value).tzinfo is None
+
+
+def test_normalizedString_format():
+    """
+    The format is matched against the value after whitespace normalization.
+    """
+    t = Datatype.fromvalue({'base': 'normalizedString', 'format': '[a-z]+ [a-z]+'})
+    assert t.read(' ab\tcd\r\n') == 'ab cd'
+    assert t.read(None) is None
+    with pytest.raises(ValueError):
+        t.read('ab  cd')
 
 
 def test_json():

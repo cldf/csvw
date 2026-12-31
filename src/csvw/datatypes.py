@@ -988,7 +988,7 @@ class normalizedString(string):  # noqa: N801
             for c in '\r\n\t':
                 v = v.replace(c, ' ')
             v = v.strip()
-        return string.to_python(v)
+        return string.to_python(v, regex=regex)
 
 
 @register
